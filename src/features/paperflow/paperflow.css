@@ -494,3 +494,8 @@
   opacity: 0.85;
   cursor: default;
 }
+
+/* 左側立繪面向右：teacher.webp 本體面向左，鏡像翻轉（2026-12-22 用户要求） */
+.ibpf-portrait-stage.ibpf-flip {
+  transform: scaleX(-1);
+}
