@@ -107,10 +107,11 @@ test('hallucinateFallback：每段注入幻覺且六種類型輪替', () => {
     assert.ok(hit, s.id + ' 應有結果');
     assert.equal(hit.hallucinationType, HALLUCINATION_TYPES[i % HALLUCINATION_TYPES.length]);
     assert.notEqual(hit.aiText, s.originalText);           // 真的注入了東西
-    // 保留原文句子（重組結構但句子都在，供玩家核對）
+    // 右欄是「含幻覺的短報告」：摘取原文首句當主體＋明確的雷（注入句）
     const firstSent = s.originalText.split(/(?<=[。！？.!?])/)[0];
-    assert.ok(hit.aiText.includes(firstSent), s.id + ' 應保留原文首句');
-    assert.ok(hit.aiText.length > s.originalText.length);
+    assert.ok(hit.aiText.includes(firstSent), s.id + ' 應摘取原文首句');
+    assert.ok(hit.aiText.includes('【AI 報告整理】') || hit.aiText.includes('[AI report]'), s.id + ' 應有報告框架');
+    assert.ok(hit.aiText.length < s.originalText.length || s.originalText.length < 400, s.id + ' 報告應比原文短（可比較）');
   });
   // 六種類型 key 全部合法
   const ok = new Set<string>(HALLUCINATION_TYPES);

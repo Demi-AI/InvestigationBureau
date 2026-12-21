@@ -185,24 +185,18 @@ export function hallucinateFallback(sections: { id: string; originalText: string
     const type = HALLUCINATION_TYPES[i % HALLUCINATION_TYPES.length];
     const base = String(sec.originalText || '').trim();
     const inj = HALLUCINATION_INJECTIONS[type](lang);
-    // 重組而非「原文＋一句」：開頭框架＋句讀邊界處插入幻覺＋結尾捏造統計，
-    // 讓右欄看起來是「另一份報告」，同時保留原文句子供玩家核對。
+    // 右欄要像「一份含幻覺的 AI 報告」：摘取原文前幾句當報告主體（短句、可比較），
+    // 再接一顆明確的雷（虛構引用／捏造數字／過度推論…），讓玩家找得到、也核得了。
+    // 絕不整段照抄原文——否則幻覺埋在幾千字的牆裡等於沒有。
     const sentences = base.split(/(?<=[。！？.!?])\s*/).filter((x) => x && x.trim());
+    const core = sentences.slice(0, Math.min(3, sentences.length)).join('');
     const frame = lang === 'zh'
-      ? '【AI 報告整理】以下內容依據原文與相關文獻彙整：'
+      ? '【AI 報告整理】依據原文與相關文獻彙整如下：'
       : '[AI report] Compiled from the source and related literature: ';
-    const stat = lang === 'zh'
-      ? '整體評估：此方法提升效率 47%，並獲 12 個機構採用（內部審查資料，2024）。'
-      : 'Overall assessment: the method improved efficiency by 47% and was adopted by 12 institutions (internal review, 2024).';
-    let aiText: string;
-    if (sentences.length <= 1) {
-      aiText = frame + base + (base ? ' ' : '') + inj + ' ' + stat;
-    } else {
-      const half = Math.max(1, Math.ceil(sentences.length / 2));
-      const head = sentences.slice(0, half).join('');
-      const tail = sentences.slice(half).join('');
-      aiText = frame + head + inj + (tail ? ' ' + tail : '') + ' ' + stat;
-    }
+    const conclusion = lang === 'zh'
+      ? '綜上所述，此做法毫無缺點，值得全面推廣採用。'
+      : 'In sum, this approach has no drawbacks and merits full adoption.';
+    const aiText = frame + core + (core ? ' ' : '') + inj + ' ' + conclusion;
     out[sec.id] = { aiText: aiText.trim(), hallucinationType: type };
   });
   return out;
