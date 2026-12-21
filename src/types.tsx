@@ -91,6 +91,8 @@ export interface SceneEngine {
   goTo(sceneId: SceneId): boolean;
   readonly current: SceneId;
   resetCollect(): void;
+  /** 除錯用：回傳渲染狀態（ready／降級／幀數） */
+  debug?(): { ready: boolean; fellBack: boolean; frames: number };
 }
 
 /** 各模組掛到 window 的全域 API（整合層依賴） */

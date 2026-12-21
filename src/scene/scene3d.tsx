@@ -403,8 +403,16 @@ export function createScene3D() {
     }
     try {
       setup3D(orbit.OrbitControls);
-    } catch {
-      buildFallback();
+    } catch (e) {
+      (window as any).__ib3dErr = String((e as Error)?.stack || e);
+      // setup3D 可能在 ready=true 之後才抛（applyScene3D 等）——先清 ready，
+      // 否則 buildFallback 的 ready 守衛会让降級路徑永远进不去。
+      ready = false;
+      try {
+        buildFallback();
+      } catch (e2) {
+        (window as any).__ib3dErr2 = String((e2 as Error)?.stack || e2);
+      }
     }
   }
 
@@ -742,12 +750,8 @@ export function createScene3D() {
 
     // 局長桌上的 CRT：同時是『AI 報告模擬 Lab』熱點（點螢幕開 Lab 面板）。
     const crt = addCRT(1.05, 1.01, 0.1, -0.35);
-    const labSpot = spotOf('reportlab');
-    if (crt.userData.screen) registerHotspot(crt.userData.screen, labSpot);
-    const labSign = makeSign(labSpot.label, 1.6, 0.3);
-    labSign.position.set(1.05, 2.05, 0.1);
-    labSign.rotation.y = -0.35;
-    roomGroup.add(labSign);
+    // reportlab 熱點已移除：CRT 留作純裝飾，不註冊熱點、不掛牌
+
 
     // 『圓桌訪談』：地毯前方的簡化圓桌（CylinderGeometry）＋發光標記＋吊牌。
     const rtSpot = spotOf('roundtable');
@@ -786,26 +790,7 @@ export function createScene3D() {
     rt.add(rtSign);
     registerHotspot(rtTop, rtSpot);
 
-    // 『案件證據板』：後牆軟木板＋圖釘紙條＋吊牌。
-    const boardSpot = spotOf('board');
-    const board = new THREE.Mesh(
-      new THREE.BoxGeometry(2.2, 1.35, 0.07),
-      mat(0x9a7b52, 0.95, { emissive: new THREE.Color(0xc9a959), emissiveIntensity: 0.1 }),
-    );
-    board.position.set(...boardSpot.pos);
-    board.castShadow = true;
-    roomGroup.add(board);
-    box(2.44, 1.58, 0.05, mat(0x5c4630, 0.9), boardSpot.pos[0], boardSpot.pos[1], -4.92);
-    const noteColors = [0xe6d7b5, 0xd6a967, 0xb98264, 0x9db8a8];
-    for (let i = 0; i < 7; i++) {
-      const nx = boardSpot.pos[0] - 0.8 + (i % 4) * 0.55;
-      const ny = boardSpot.pos[1] + 0.3 - Math.floor(i / 4) * 0.55;
-      box(0.3, 0.26, 0.02, mat(noteColors[i % 4], 0.9), nx, ny, boardSpot.pos[2] + 0.05, (i % 3 - 1) * 0.08);
-    }
-    const sign = makeSign('案件證據板', 1.5, 0.34);
-    sign.position.set(boardSpot.pos[0], boardSpot.pos[1] + 0.95, -4.86);
-    roomGroup.add(sign);
-    registerHotspot(board, boardSpot);
+    // 案件證據板已移除（使用者要求）
 
     // 『林教官』立牌。
     addStandee(spotOf('npc-instructor'), -3.2, -1.2, 0.55);
@@ -1230,8 +1215,10 @@ export function createScene3D() {
     camera.position.z += nz - (controls.target.z - dz);
   }
 
+  let __frames = 0;
   function loop(now) {
     if (!ready) return;
+    __frames += 1;
     const dt = lastFrameAt ? (now - lastFrameAt) / 1000 : 0.016;
     lastFrameAt = now;
     if (fpWanted) {
@@ -1406,6 +1393,7 @@ export function createScene3D() {
     get current() {
       return currentId;
     },
+    debug: () => ({ ready, fellBack, frames: __frames }),
   };
   return api;
 }

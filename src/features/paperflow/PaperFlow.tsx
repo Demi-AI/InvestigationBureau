@@ -82,7 +82,8 @@ export default function PaperFlow({ entry }: { entry?: { step: FlowStep; nonce: 
     const eng = (window as any).IBScene3D;
     const go = (id: string) => {
       try {
-        if (eng && typeof eng.current === 'function' && eng.current() === id) return;
+        // current 是 getter 屬性（字串），不是函數
+        if (eng && eng.current === id) return;
         eng?.goTo?.(id);
       } catch { /* 引擎未就緒時跳過 */ }
     };
