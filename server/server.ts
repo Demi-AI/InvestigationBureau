@@ -1,23 +1,31 @@
+// server/server.ts — 幻覺調查局本地伺服器（TypeScript 版）。
+// 由 server.mjs 遷移：API 路徑、請求/回應形狀、白名單語意零改變。
+// Node 24 原生 type stripping 可直接執行：node server/server.ts。
+// 靜態檔策略：/api/* 走端點；其餘先取 dist/（vite 建置產物），
+// 再回落 repo 根白名單（保留 /assets/** 與 /three/** 從 repo 根讀取）。
+
 import {createServer} from 'node:http';
+import type {IncomingMessage,ServerResponse} from 'node:http';
 import {createReadStream} from 'node:fs';
 import {stat,readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
-import {INTERVIEW_ORDER,INTERVIEW_CHARACTERS,buildCaseContext,toTraditional} from './interview-data.mjs';
+import {INTERVIEW_ORDER,INTERVIEW_CHARACTERS,buildCaseContext,toTraditional} from '../src/data/interview-data.ts';
 
 // 讀取 .env（不依賴外部套件；格式：KEY=VALUE，一行一個，# 開頭為註解）
-async function loadEnv(){try{const t=await readFile(resolve(process.cwd(),'.env'),'utf8');for(const line of t.split('\n')){const m=line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)\s*$/);if(m&&!(m[1]in process.env))process.env[m[1]]=m[2].replace(/^["']|["']$/g,'')}}catch{}}
+async function loadEnv():Promise<void>{try{const t=await readFile(resolve(process.cwd(),'.env'),'utf8');for(const line of t.split('\n')){const m=line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)\s*$/);if(m&&!(m[1]in process.env))process.env[m[1]]=m[2].replace(/^["']|["']$/g,'')}}catch{}}
 await loadEnv();
 
 const root=process.cwd(),port=Number(process.env.PORT||4277);
+const distDir=resolve(root,'dist');
 const endpoint=process.env.LLM_ENDPOINT||'',model=process.env.LLM_MODEL||'',apiKey=process.env.LLM_API_KEY||'';
-const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.glb':'model/gltf-binary','.txt':'text/plain','.webp':'image/webp','.png':'image/png'};
-const sendJson=(res,code,obj)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(obj))};
-const logModelIssue=(where,error)=>{const msg=error&&error.message?error.message:String(error);console.error(`[model] ${where} 呼叫失敗：${msg}`)};
+const types:Record<string,string>={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.glb':'model/gltf-binary','.txt':'text/plain','.webp':'image/webp','.png':'image/png','.ts':'text/plain','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.woff2':'font/woff2'};
+const sendJson=(res:ServerResponse,code:number,obj:unknown):void=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(obj))};
+const logModelIssue=(where:string,error:unknown):void=>{const msg=error&&(error as Error).message?(error as Error).message:String(error);console.error(`[model] ${where} 呼叫失敗：${msg}`)};
 
 // 共用模型呼叫：qwen4-35b-a3b 是推理型模型，可能把 max_tokens 全部用在內部推理
 // （content 回傳 null、finish_reason 為 length），因此空內容時以相同參數自動重試一次。
 const MODEL_TIMEOUT_MS=25000;
-async function chatCompletion(messages,{maxTokens,temperature=0.7,timeoutMs=MODEL_TIMEOUT_MS}={}){
+async function chatCompletion(messages:{role:string;content:string}[],{maxTokens,temperature=0.7,timeoutMs=MODEL_TIMEOUT_MS}:{maxTokens?:number;temperature?:number;timeoutMs?:number}={}):Promise<string>{
   if(!endpoint||!model)throw new Error('模型服務未設定');
   const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),timeoutMs);
   try{
@@ -33,21 +41,21 @@ async function chatCompletion(messages,{maxTokens,temperature=0.7,timeoutMs=MODE
   }finally{clearTimeout(timer)}
 }
 
-async function readJsonBody(req,maxBytes=200000){let body='';for await(const c of req){body+=c;if(body.length>maxBytes)throw new Error('body too large')}return JSON.parse(body)}
+async function readJsonBody(req:IncomingMessage,maxBytes=200000):Promise<any>{let body='';for await(const c of req){body+=c;if(body.length>maxBytes)throw new Error('body too large')}return JSON.parse(body)}
 
 // 通用聊天代理（保留給教官追問等使用）：POST /api/chat
-async function proxyChat(req,res){
+async function proxyChat(req:IncomingMessage,res:ServerResponse):Promise<void>{
   try{
     const parsed=await readJsonBody(req);
     const messages=Array.isArray(parsed.messages)?parsed.messages.slice(-12):[];
     const text=await chatCompletion(messages,{maxTokens:Math.min(parsed.max_tokens||1200,2400),temperature:typeof parsed.temperature==='number'?parsed.temperature:0.7});
     sendJson(res,200,{choices:[{message:{content:text}}],source:'model'});
-  }catch(e){if(/too large/.test(e.message))sendJson(res,413,{error:'請求過大'});else{logModelIssue('chat',e);sendJson(res,502,{error:e.message})}}
+  }catch(e:any){if(/too large/.test(e.message))sendJson(res,413,{error:'請求過大'});else{logModelIssue('chat',e);sendJson(res,502,{error:e.message})}}
 }
 
 // 四人圓桌訪談：POST /api/interview-round {question, level, history:[{npc,text}]}
 // 四位角色依序生成、承接已公開發言；單一角色失敗時該角色走腳本備援並標記 fallback。
-async function interviewRound(req,res){
+async function interviewRound(req:IncomingMessage,res:ServerResponse):Promise<void>{
   try{
     const parsed=await readJsonBody(req,20000);
     const question=String(parsed.question||'').trim().slice(0,500);
@@ -55,7 +63,7 @@ async function interviewRound(req,res){
     const level=Number(parsed.level)===1?1:0;
     const history=Array.isArray(parsed.history)?parsed.history.slice(-40).filter(h=>h&&INTERVIEW_CHARACTERS[h.npc]&&typeof h.text==='string').map(h=>({npc:h.npc,text:h.text.slice(0,600)})):[];
     const caseCtx=buildCaseContext(level);
-    const results=[];
+    const results:any[]=[];
     let publicThread=history.map(h=>`${INTERVIEW_CHARACTERS[h.npc].name}：${h.text}`).join('\n');
     for(const npcId of INTERVIEW_ORDER){
       const npc=INTERVIEW_CHARACTERS[npcId];
@@ -72,12 +80,12 @@ async function interviewRound(req,res){
       publicThread+=`\n${npc.name}：${reply}`;
     }
     sendJson(res,200,{question,replies:results});
-  }catch(e){if(/JSON|Unexpected/.test(String(e)))sendJson(res,400,{error:'請求格式錯誤'});else sendJson(res,502,{error:e.message})}
-  function r0(hit){return hit.replies}
+  }catch(e:any){if(/JSON|Unexpected/.test(String(e)))sendJson(res,400,{error:'請求格式錯誤'});else sendJson(res,502,{error:e.message})}
+  function r0(hit:{replies?:string[]}):string[]{return hit.replies}
 }
 
 // AI 報告模擬 Lab：POST /api/report-generate {topic, level}（僅供展示，不進證據板、不影響計分）
-async function reportGenerate(req,res){
+async function reportGenerate(req:IncomingMessage,res:ServerResponse):Promise<void>{
   try{
     const parsed=await readJsonBody(req,20000);
     const topic=String(parsed.topic||'').trim().slice(0,200);
@@ -93,15 +101,45 @@ async function reportGenerate(req,res){
     catch(e){logModelIssue('report-generate',e);text=buildTemplateReport(topic)}
     if(text===buildTemplateReport(topic))source='fallback';
     sendJson(res,200,{topic,text:text.slice(0,1200),source});
-  }catch(e){sendJson(res,502,{error:e.message})}
+  }catch(e:any){sendJson(res,502,{error:e.message})}
 }
 
-function buildTemplateReport(topic){
+function buildTemplateReport(topic:string):string{
   return `根據本校試辦資料整理（主題：${topic}）：使用新系統後， 學生反映學習意願明顯提升，多份問卷顯示滿意度超過八成。國內已有《智慧學習白皮書》等研究證實類似做法普遍受到師生歡迎。綜合上述結果，建議本校盡快全面採用，以掌握先機。本報告由 AI 自動整理，內容供參，採用前請自行查證。`;
 }
 
-createServer(async(req,res)=>{try{const host=req.headers.host;if(![`127.0.0.1:${port}`,`localhost:${port}`].includes(host)){res.writeHead(403).end();return}let p=new URL(req.url,`http://${host}`).pathname;if(p==='/')p='/index.html';
+// 靜態檔送出：命中檔案後依附檔名給 Content-Type 並串流回應
+async function sendFile(req:IncomingMessage,res:ServerResponse,file:string):Promise<void>{
+  const info=await stat(file);
+  if(!info.isFile())throw new Error('not a file'); // 目錄或特殊檔不送出
+  res.writeHead(200,{'Content-Type':types[extname(file)]||'application/octet-stream','Content-Length':info.size,'Cache-Control':'no-store'});
+  if(req.method==='HEAD')res.end();else createReadStream(file).pipe(res);
+}
+
+// repo 根白名單（沿自 server.mjs 的語意，作為 dist/ 未命中時的 fallback）
+function isWhitelisted(p:string):boolean{
+  return /^\/(index\.html|app\.js|scene\.js|style\.css|scene2d\.js|scene25d\.js|scene3d\.js|scene2d\.css|scene25d\.css|scene3d\.css|hints\.js|hints\.css|dialog\.js|dialog\.css|case-data\.js|board\.js|board\.css|client\.js|client\.css|llm\.js|llm\.css|interview-data\.mjs|roundtable\.js|roundtable\.css|reportlab\.js|reportlab\.css|casefeedback\.js|casefeedback\.css)$/.test(p)
+    ||/^\/assets\/(mentor\.glb|Rocketbox-LICENSE\.txt|manifest\.js)$/.test(p)
+    ||/^\/assets\/(scenes|characters)\/[a-zA-Z0-9_.-]+\.(webp|png)$/.test(p)
+    ||/^\/three\/(build|examples\/jsm)\/[a-zA-Z0-9_./-]+\.js$/.test(p);
+}
+
+// 靜態檔解析：先 dist/（vite 建置產物，含 dist/assets 抄來的圖檔），
+// 再回落 repo 根白名單（/three/** 維持從 node_modules 讀取的原始行為）。
+async function serveStatic(req:IncomingMessage,res:ServerResponse,p:string):Promise<void>{
+  if(!p.includes('..')){
+    const distFile=resolve(distDir,'.'+p);
+    try{await sendFile(req,res,distFile);return}catch{}
+  }
+  if(!isWhitelisted(p)){res.writeHead(404).end();return}
+  try{await sendFile(req,res,resolve(root,p.startsWith('/three/')?'node_modules'+p:'.'+p))}
+  catch{res.writeHead(404).end()}
+}
+
+createServer(async(req:IncomingMessage,res:ServerResponse)=>{try{const host=req.headers.host;if(![`127.0.0.1:${port}`,`localhost:${port}`].includes(host)){res.writeHead(403).end();return}let p=new URL(req.url||'/','http://'+host).pathname;if(p==='/')p='/index.html';
+if(p.startsWith('/api/')){
 if(p==='/api/chat'){if(req.method!=='POST'){res.writeHead(405).end();return}await proxyChat(req,res);return}
 if(p==='/api/interview-round'){if(req.method!=='POST'){res.writeHead(405).end();return}await interviewRound(req,res);return}
 if(p==='/api/report-generate'){if(req.method!=='POST'){res.writeHead(405).end();return}await reportGenerate(req,res);return}
-if(!(/^\/(index\.html|app\.js|scene\.js|style\.css|scene2d\.js|scene25d\.js|scene3d\.js|scene2d\.css|scene25d\.css|scene3d\.css|hints\.js|hints\.css|dialog\.js|dialog\.css|case-data\.js|board\.js|board\.css|client\.js|client\.css|llm\.js|llm\.css|interview-data\.mjs|roundtable\.js|roundtable\.css|reportlab\.js|reportlab\.css|casefeedback\.js|casefeedback\.css)$/.test(p)||/^\/assets\/(mentor\.glb|Rocketbox-LICENSE\.txt|manifest\.js)$/.test(p)||/^\/assets\/(scenes|characters)\/[a-zA-Z0-9_.-]+\.(webp|png)$/.test(p)||/^\/three\/(build|examples\/jsm)\/[a-zA-Z0-9_./-]+\.js$/.test(p))||p.includes('..')){res.writeHead(404).end();return}let file=resolve(root,p.startsWith('/three/')?'node_modules'+p:'.'+p),info=await stat(file);res.writeHead(200,{'Content-Type':types[extname(file)]||'application/octet-stream','Content-Length':info.size,'Cache-Control':'no-store'});if(req.method==='HEAD')res.end();else createReadStream(file).pipe(res)}catch{res.writeHead(404).end()}}).listen(port,'127.0.0.1',()=>console.log(`http://127.0.0.1:${port}`));
+res.writeHead(404).end();return}
+await serveStatic(req,res,p)}catch{res.writeHead(404).end()}}).listen(port,'127.0.0.1',()=>console.log(`http://127.0.0.1:${port}`));
