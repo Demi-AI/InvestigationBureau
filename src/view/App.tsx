@@ -2,7 +2,7 @@
 // 流程：前導畫面（AI 幻覺教學）→ 調查局主画面（3D 場景＋兩個入口）→ 論文核對流程
 // （上傳→教室黑板→證物袋→資料室計分→圓桌追問→恭喜）→ 歷史紀錄瀏覽區。
 // 指引系統（手指指標＋教官提醒小視窗）常駐，各步驟由 PaperFlow 呼叫 window.IBGuide。
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import SceneMount from '../scene/SceneMount.tsx';
 import Prequel from '../features/prequel/Prequel.tsx';
 import GuideSystem from '../features/prequel/GuideSystem.tsx';
@@ -29,6 +29,13 @@ export default function App() {
   const [paperMode, setPaperMode] = useState(false);
   // 教材檢視模式（3D 桌面「什麼是 AI 幻覺」按钮點開）
   const [showTeach, setShowTeach] = useState(false);
+  // 入口兩段：先指「什麼是 AI 幻覺」教材，讀完才指電腦上傳（2026-12-22 用户要求）
+  const [entryStage, setEntryStage] = useState<'teach' | 'computer'>('teach');
+  const teachOpenedRef = useRef(false);
+  useEffect(() => {
+    if (showTeach) teachOpenedRef.current = true;
+    else if (teachOpenedRef.current) setEntryStage('computer');
+  }, [showTeach]);
   // 3D 熱點入口：點電腦／黑板／圓桌／資料室電腦 → 開啟論文流程對應步驟
   const [paperEntry, setPaperEntry] = useState<{ step: FlowStep; nonce: number } | null>(null);
   // 論文流程進度暫存（× 卸載期間保存，重掛接回）
@@ -112,19 +119,27 @@ export default function App() {
     const tick = () => {
       const g = (window as any).IBGuide;
       const eng = (window as any).IBScene3D;
-      let p: any = null;
-      try { p = eng?.hotspotScreenPos?.('report'); } catch { p = null; }
-      if (p && p.visible) {
-        g?.pointAt({ x: p.x, y: p.y }, { hint: '點擊這台電腦，上傳你的第一篇論文', placement: 'bottom', pulse: true, id: 'report' });
-      } else {
-        // 電腦不在當前場景：收手指＋文字提示（入口在場景電腦，换场景自然找不到）
+      if (showTeach) {
+        // 讀教材中：手指收起，別打斷閱讀
         g?.hide();
+      } else if (entryStage === 'teach' && !paperMode) {
+        // 第一時間：先引導玩家了解什麼是 AI 幻覺
+        g?.pointAt('.ib3d-teach', { hint: '先點這裡，了解什麼是 AI 幻覺，再回來上傳論文', placement: 'bottom', pulse: true, id: 'teach' });
+      } else {
+        let p: any = null;
+        try { p = eng?.hotspotScreenPos?.('report'); } catch { p = null; }
+        if (p && p.visible) {
+          g?.pointAt({ x: p.x, y: p.y }, { hint: '點擊這台電腦，上傳你的第一篇論文', placement: 'bottom', pulse: true, id: 'report' });
+        } else {
+          // 電腦不在當前場景：收手指＋文字提示（入口在場景電腦，换场景自然找不到）
+          g?.hide();
+        }
       }
       timer = window.setTimeout(tick, 500);
     };
     timer = window.setTimeout(tick, 500);
     return () => window.clearTimeout(timer);
-  }, [phase, paperMode, showTeach]);
+  }, [phase, paperMode, showTeach, entryStage]);
 
   return (
     <div id="game">
