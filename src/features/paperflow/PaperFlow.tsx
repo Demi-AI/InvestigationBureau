@@ -31,8 +31,9 @@ function isTextFile(name: string): boolean {
   return /\.(txt|md)$/i.test(name);
 }
 
-/** PaperFlow：論文核對主流程（default export，整合階段由 App.tsx 接線）。 */
-export default function PaperFlow() {
+/** PaperFlow：論文核對主流程（default export，整合階段由 App.tsx 接線）。
+ *  entry：3D 熱點入口（App 監聽熱點事件後带入 {step,nonce}），nonce 變化觸發一次跳步。 */
+export default function PaperFlow({ entry }: { entry?: { step: FlowStep; nonce: number } | null } = {}) {
   const [step, setStep] = useState<FlowStep>('upload');
   const [data, setData] = useState<PaperFlowData | null>(null);
   const [results, setResults] = useState<CheckResult[]>([]);
@@ -46,6 +47,8 @@ export default function PaperFlow() {
   const [showBoard, setShowBoard] = useState(false);
   const [showResult, setShowResult] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  // 守衛提示文案（熱點入口没論文時用）：step effect 的 pointAt 會讀它，避免互相蓋掉
+  const guardRef = useRef<string>('');
 
   // 監聽 'ib:scene-change'（3D 場景引擎派發，detail {scene}）：
   // 到 classroom 視為抵達教室；到 archive（圖書館）視為抵達圖書館。
@@ -59,13 +62,54 @@ export default function PaperFlow() {
     return () => window.removeEventListener('ib:scene-change', onScene);
   }, []);
 
+  // 3D 熱點入口：點電腦／黑板／圓桌／圖書館電腦時跳到對應步驟（未上傳論文則提示）。
+  useEffect(() => {
+    if (!entry) return;
+    if (entry.step === 'upload') { setStep('upload'); return; }
+    if (!data) {
+      // 守衛：沒論文就點黑板／圓桌／結果 → 送回上傳步驟＋自訂提示（由 step effect 讀 guardRef 顯示）
+      guardRef.current = '請先上傳一篇論文，才能開啟這個步驟。';
+      setStep('upload');
+      return;
+    }
+    if (entry.step === 'blackboard') { setShowBoard(true); setStep('blackboard'); }
+    else if (entry.step === 'library') { setShowResult(true); setStep('library'); }
+    else if (entry.step === 'interview') { setStep('interview'); }
+  }, [entry]);
+
+  // 流程里程碑 → 自動切場景（goTo）＋桌面提示列文案（腳本指引）。
+  useEffect(() => {
+    const eng = (window as any).IBScene3D;
+    const go = (id: string) => {
+      try {
+        if (eng && typeof eng.current === 'function' && eng.current() === id) return;
+        eng?.goTo?.(id);
+      } catch { /* 引擎未就緒時跳過 */ }
+    };
+    const hint = (text: string) => window.dispatchEvent(new CustomEvent('ib:scene-hint', { detail: { text } }));
+    if (step === 'classroom') {
+      go('school');
+      hint('請走到教室，點擊面前的黑板開始逐段核對');
+    } else if (step === 'blackboard') {
+      hint('比對黑板左右兩欄：左邊原文、右邊 AI 幻覺版；證物袋請勾出所有錯誤敘述');
+    } else if (step === 'library') {
+      go('archive');
+      hint(atComputer ? '點擊圖書館電腦查看採證結果報告' : '請走到圖書館，點擊前面的電腦查看採證結果');
+    } else if (step === 'interview') {
+      go('hub');
+      hint('圓桌訪談者想追問你判讀錯的段落——點擊圓桌開始');
+    }
+  }, [step, atComputer]);
+
   // 指引系統：每一步用手指指標指向要點的元素＋右下角小提醒視窗（文案照腳本）。
   useEffect(() => {
     const g = (window as any).IBGuide;
     if (!g) return;
     const t = setTimeout(() => {
       if (step === 'upload') {
-        g.pointAt('#ibpf-upload-btn', { hint: '請上傳一篇論文（支援 .txt／.md／.pdf）', placement: 'top', pulse: true });
+        const guardMsg = guardRef.current;
+        guardRef.current = '';
+        g.pointAt('#ibpf-upload-btn', { hint: guardMsg || '請上傳一篇論文（支援 .txt／.md／.pdf）', placement: 'top', pulse: true });
       } else if (step === 'classroom') {
         if (!atBoard) g.pointAt('#ibpf-to-classroom-btn', { hint: '請切換到教室——走到黑板前', placement: 'top', pulse: true });
         else g.pointAt('#ibpf-blackboard-btn', { hint: '請走到黑板前，點選黑板開始逐段核對', placement: 'top', pulse: true });

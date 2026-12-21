@@ -55,7 +55,7 @@ test('hub 熱點事件映射正確', () => {
   const byId = Object.fromEntries(hub.hotspots.map((h) => [h.id, h]));
   assert.equal(byId.report.event, 'scene:item');
   assert.equal(byId.report.detail, 'report');
-  assert.equal(byId.report.collect, true);
+  assert.equal(byId.report.collect, false); // 調查電腦可重複點擊（上傳入口）
   assert.equal(byId.board.event, 'ib:board');
   assert.equal(byId.board.detail, null);
   assert.equal(byId.board.collect, false);
@@ -85,22 +85,33 @@ test('school 熱點事件映射正確', () => {
   assert.deepEqual(byId['npc-teacher'].detail, { npc: 'teacher' });
 });
 
-test('全場景 collect 熱點恰好三個證物', () => {
+test('全場景 collect 熱點恰好兩個證物（report 改為可重複點的上傳入口）', () => {
   const collectibles = IB_SCENES3D.flatMap((s) => s.hotspots).filter((h) => h.collect);
   assert.deepEqual(
     collectibles.map((h) => h.detail).sort(),
-    ['archive', 'catalog', 'report'],
+    ['archive', 'catalog'],
   );
+  // 場景互動熱點：黑板（教室）與圖書館電腦（資料室）存在且事件正確
+  const school = IB_SCENES3D.find((s) => s.id === 'school');
+  const board = school.hotspots.find((h) => h.id === 'blackboard');
+  assert.ok(board && board.event === 'ib:board');
+  const archive = IB_SCENES3D.find((s) => s.id === 'archive');
+  const lib = archive.hotspots.find((h) => h.id === 'libcomputer');
+  assert.ok(lib && lib.event === 'scene:item' && lib.detail === 'library-result');
 });
 
 /* ── activateHotspot：派發結果與防重複 ────────────── */
 
-test('activateHotspot：證物首次派發、重複傳回 null', () => {
+test('activateHotspot：證物首次派發、重複傳回 null；非 collect 熱點可重複派發', () => {
   const gate = createCollectGate();
+  const archive = IB_SCENES3D[1].hotspots.find((h) => h.id === 'archive');
+  const first = activateHotspot(archive, gate);
+  assert.deepEqual(first, { type: 'scene:item', detail: 'archive' });
+  assert.equal(activateHotspot(archive, gate), null); // 已收集，不再派發
+  // 調查電腦（report，collect:false）可重複點——上傳入口不防重複
   const report = IB_SCENES3D[0].hotspots.find((h) => h.id === 'report');
-  const first = activateHotspot(report, gate);
-  assert.deepEqual(first, { type: 'scene:item', detail: 'report' });
-  assert.equal(activateHotspot(report, gate), null); // 已收集，不再派發
+  assert.deepEqual(activateHotspot(report, gate), { type: 'scene:item', detail: 'report' });
+  assert.deepEqual(activateHotspot(report, gate), { type: 'scene:item', detail: 'report' });
 });
 
 test('activateHotspot：ib:board 不帶 detail', () => {

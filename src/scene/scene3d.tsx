@@ -118,7 +118,7 @@ export const IB_SCENES3D: readonly Scene3D[] = Object.freeze([
     label: '調查局本部',
     image: SCENE_ART_3D.hub,
     hotspots: Object.freeze<readonly Hotspot3D[]>([
-      { id: 'report', label: 'AI 採購報告', kind: 'paper', pos: [-0.9, 1.12, 0.5], pctX: 57, pctY: 80, event: 'scene:item', detail: 'report', collect: true },
+      { id: 'report', label: '調查電腦（上傳論文）', kind: 'paper', pos: [-0.9, 1.12, 0.5], pctX: 57, pctY: 80, event: 'scene:item', detail: 'report', collect: false },
       { id: 'board', label: '案件證據板', kind: 'board', pos: [1.2, 2.6, -4.78], pctX: 76, pctY: 40, event: 'ib:board', detail: null, collect: false },
       { id: 'npc-instructor', label: '林教官', kind: 'standee', npc: 'instructor', pos: [-3.2, 1.0, -1.2], pctX: 27, pctY: 42, event: 'ib:talk', detail: { npc: 'instructor' }, collect: false },
       { id: 'roundtable', label: '圓桌訪談', kind: 'marker', pos: [0, 0.78, 2.8], pctX: 44, pctY: 88, event: 'ib:roundtable', detail: null, collect: false },
@@ -132,6 +132,7 @@ export const IB_SCENES3D: readonly Scene3D[] = Object.freeze([
     hotspots: Object.freeze<readonly Hotspot3D[]>([
       { id: 'archive', label: '校內試辦紀錄', kind: 'folder', pos: [-0.8, 1.12, 0.7], pctX: 38, pctY: 72, event: 'scene:item', detail: 'archive', collect: true },
       { id: 'catalog', label: '正式出版資料清單', kind: 'binder', pos: [3.4, 1.95, -4.55], pctX: 60, pctY: 28, event: 'scene:item', detail: 'catalog', collect: true },
+      { id: 'libcomputer', label: '圖書館電腦（採證結果）', kind: 'paper', pos: [-2.6, 1.12, 0.9], pctX: 28, pctY: 62, event: 'scene:item', detail: 'library-result', collect: false },
       { id: 'npc-archivist', label: '檔案管理員', kind: 'standee', npc: 'archivist', pos: [2.6, 1.0, -1.4], pctX: 46, pctY: 47, event: 'ib:talk', detail: { npc: 'archivist' }, collect: false },
     ]),
   },
@@ -140,6 +141,7 @@ export const IB_SCENES3D: readonly Scene3D[] = Object.freeze([
     label: '教室',
     image: SCENE_ART_3D.school,
     hotspots: Object.freeze<readonly Hotspot3D[]>([
+      { id: 'blackboard', label: '黑板（逐段核對）', kind: 'board', pos: [0, 2.4, -4.78], pctX: 50, pctY: 32, event: 'ib:board', detail: null, collect: false },
       { id: 'npc-student', label: '接受訪談的學生', kind: 'standee', npc: 'student', pos: [-2.4, 1.0, 0.6], pctX: 24, pctY: 60, event: 'ib:talk', detail: { npc: 'student' }, collect: false },
       { id: 'npc-teacher', label: '試辦教師', kind: 'standee', npc: 'teacher', pos: [2.0, 1.0, -3.0], pctX: 66, pctY: 42, event: 'ib:talk', detail: { npc: 'teacher' }, collect: false },
     ]),
@@ -341,6 +343,7 @@ export function createScene3D() {
   /* ── 過場與場景套用 ───────────────────────────────── */
 
   function applyScene(scene: Scene3D) {
+    buildHotbar(scene);
     if (ready) applyScene3D(scene);
     else if (fellBack) applySceneFallback(scene);
     // three 仍在初始化時：記住 currentId，初始化完成後會套用。
@@ -1157,6 +1160,11 @@ export function createScene3D() {
     globalThis.document.addEventListener('keyup', (ev) => {
       keys[ev.key.toLowerCase()] = false;
     });
+    // 流程側派發 'ib:scene-hint'（detail {text}）→ 更新桌面提示列（腳本指引文案）
+    globalThis.window.addEventListener('ib:scene-hint', (ev: Event) => {
+      const text = String((ev as CustomEvent).detail?.text || '');
+      if (text && hintEl) hintEl.textContent = text;
+    });
   }
 
   /* ── 尺寸自適應（ResizeObserver） ─────────────────── */
@@ -1251,6 +1259,30 @@ export function createScene3D() {
     if (hintEl) hintEl.textContent = '點擊物件調查（本機不支援 WebGL，已改用平面模式）';
     const pending = IB_SCENES3D.find((s) => s.id === currentId);
     if (pending) applySceneFallback(pending);
+  }
+
+  // 熱點按钮列（3D 路徑也用）：orbit 模式下把当前房間熱點列成按钮，
+  // 讓「點場景物件」有等价的 DOM 入口（無縫接 raycast 之外的操作者與測試）。
+  let hotbarEl: any = null;
+  function buildHotbar(scene: Scene3D) {
+    if (!hintEl?.parentElement) return;
+    if (!hotbarEl) {
+      hotbarEl = makeEl('div', 'ib3d-hotbar');
+      hintEl.parentElement.appendChild(hotbarEl);
+    }
+    hotbarEl.replaceChildren();
+    for (const spot of scene.hotspots) {
+      const btn = makeEl('button', 'ib3d-hotspot-btn');
+      btn.type = 'button';
+      btn.textContent = spot.label;
+      btn.setAttribute('data-hotspot', spot.id);
+      btn.addEventListener('click', () => {
+        const mesh = hotMeshes.find((m) => m.userData.hotspot?.id === spot.id);
+        if (mesh) activateMesh(mesh);
+        else activate(spot);
+      });
+      hotbarEl.appendChild(btn);
+    }
   }
 
   function applySceneFallback(scene: Scene3D) {

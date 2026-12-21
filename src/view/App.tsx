@@ -8,6 +8,7 @@ import Prequel from '../features/prequel/Prequel.tsx';
 import GuideSystem from '../features/prequel/GuideSystem.tsx';
 import PaperFlow from '../features/paperflow/PaperFlow.tsx';
 import HistoryPanel, { recordSession } from '../features/history/HistoryPanel.tsx';
+import type { FlowStep } from '../features/paperflow/flow.ts';
 
 export default function App() {
   // 前導畫面：第一次進入先看 AI 幻覺教學（看過的存 localStorage，下次直接進遊戲）
@@ -17,6 +18,27 @@ export default function App() {
   const [paperMode, setPaperMode] = useState(false);
   // 教材檢視模式（3D 桌面「什麼是 AI 幻覺」按钮點開）
   const [showTeach, setShowTeach] = useState(false);
+  // 3D 熱點入口：點電腦／黑板／圓桌／圖書館電腦 → 開啟論文流程對應步驟
+  const [paperEntry, setPaperEntry] = useState<{ step: FlowStep; nonce: number } | null>(null);
+
+  useEffect(() => {
+    const open = (step: FlowStep) => { setPaperMode(true); setPaperEntry({ step, nonce: Date.now() }); };
+    const onItem = (e: Event) => {
+      const d = String((e as CustomEvent).detail || '');
+      if (d === 'report') open('upload');
+      else if (d === 'library-result') open('library');
+    };
+    const onBoard = () => open('blackboard');
+    const onRound = () => open('interview');
+    window.addEventListener('scene:item', onItem);
+    window.addEventListener('ib:board', onBoard);
+    window.addEventListener('ib:roundtable', onRound);
+    return () => {
+      window.removeEventListener('scene:item', onItem);
+      window.removeEventListener('ib:board', onBoard);
+      window.removeEventListener('ib:roundtable', onRound);
+    };
+  }, []);
 
   useEffect(() => {
     const onShowTeach = () => setShowTeach(true);
@@ -89,7 +111,7 @@ export default function App() {
       {/* 論文核對流程（全畫面視窗） */}
       {paperMode && (
         <div className="ibpf-mode-wrap">
-          <PaperFlow />
+          <PaperFlow entry={paperEntry} />
           <button className="ibpf-mode-close" aria-label="關閉論文核對" onClick={() => setPaperMode(false)}>×</button>
         </div>
       )}

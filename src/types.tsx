@@ -2,9 +2,9 @@
 // 各模組以 window CustomEvent 溝通，事件名與 detail 形狀以本檔為準。
 
 /** 三份原始資料的證物 id */
-export type EvidenceId = 'report' | 'archive' | 'catalog';
+export type EvidenceId = 'report' | 'archive' | 'catalog' | 'library-result';
 
-/** 场景 id */
+/** 場景 id */
 export type SceneId = 'hub' | 'archive' | 'school';
 
 /** NPC id（圓桌訪談與單人對話共用） */
@@ -85,7 +85,7 @@ export interface InterviewReply {
   source: 'model' | 'fallback';
 }
 
-/** 场景引擎对外 API（scene2d／scene25d／scene3d 同構） */
+/** 場景引擎对外 API（scene2d／scene25d／scene3d 同構） */
 export interface SceneEngine {
   mount(hostEl: HTMLElement): void;
   goTo(sceneId: SceneId): boolean;
