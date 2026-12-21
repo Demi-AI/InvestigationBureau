@@ -746,11 +746,10 @@ export function createScene3D() {
     for (let i = 0; i < 4; i++) {
       box(0.5, 0.004, 0.015, mat(0x8f887a), -0.9, paper.position.y + 0.02, 0.32 + i * 0.1, -0.16);
     }
-    registerHotspot(paper, spotOf('report'));
-
-    // 局長桌上的 CRT：同時是『AI 報告模擬 Lab』熱點（點螢幕開 Lab 面板）。
+    // 桌上紙疊純裝飾；上傳熱點挂在那台電腦（CRT 螢幕）上。
     const crt = addCRT(1.05, 1.01, 0.1, -0.35);
-    // reportlab 熱點已移除：CRT 留作純裝飾，不註冊熱點、不掛牌
+    const reportSpot = spotOf('report');
+    if (reportSpot && crt.userData.screen) registerHotspot(crt.userData.screen, reportSpot);
 
 
     // 『圓桌訪談』：地毯前方的簡化圓桌（CylinderGeometry）＋發光標記＋吊牌。
