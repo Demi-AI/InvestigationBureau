@@ -130,7 +130,7 @@ export const IB_SCENES3D: readonly Scene3D[] = Object.freeze([
     hotspots: Object.freeze<readonly Hotspot3D[]>([
       { id: 'archive', label: '校內試辦紀錄', kind: 'folder', pos: [-0.8, 1.12, 0.7], pctX: 38, pctY: 72, event: 'scene:item', detail: 'archive', collect: true },
       { id: 'catalog', label: '正式出版資料清單', kind: 'binder', pos: [3.4, 1.95, -4.55], pctX: 60, pctY: 28, event: 'scene:item', detail: 'catalog', collect: true },
-      { id: 'libcomputer', label: '圖書館電腦（採證結果）', kind: 'paper', pos: [-2.6, 1.12, 0.9], pctX: 28, pctY: 62, event: 'scene:item', detail: 'library-result', collect: false },
+      { id: 'libcomputer', label: '資料室電腦（採證結果）', kind: 'paper', pos: [-2.6, 1.12, 0.9], pctX: 28, pctY: 62, event: 'scene:item', detail: 'library-result', collect: false },
       { id: 'npc-archivist', label: '檔案管理員', kind: 'standee', npc: 'archivist', pos: [2.6, 1.0, -1.4], pctX: 46, pctY: 47, event: 'ib:talk', detail: { npc: 'archivist' }, collect: false },
     ]),
   },

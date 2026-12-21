@@ -110,7 +110,7 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
     } else if (step === 'blackboard') {
       hint('比對黑板左右兩欄：左邊原文、右邊 AI 幻覺版；證物袋請勾出所有錯誤敘述');
     } else if (step === 'library') {
-      hint(atComputer ? '點擊資料室電腦查看採證結果報告' : '請點上方「資料室」頁簽，到圖書館');
+      hint(atComputer ? '點擊資料室電腦查看採證結果報告' : '請點上方「資料室」頁簽，到資料室');
     }
   }, [step, atComputer, sceneId, atRound]);
 
@@ -147,7 +147,7 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
         g.hint('比對黑板左右兩欄：左邊原文、右邊 AI 幻覺版。證物袋為複選，勾出所有錯誤敘述後送出。');
       } else if (step === 'library') {
         if (!atComputer) {
-          g.pointAt('.ib3d-tab[data-scene="archive"]', { hint: '請點上方「資料室」頁簽，到圖書館', placement: 'bottom', pulse: true });
+          g.pointAt('.ib3d-tab[data-scene="archive"]', { hint: '請點上方「資料室」頁簽，到資料室', placement: 'bottom', pulse: true });
         } else {
           const p = spotPt('libcomputer');
           if (p) g.pointAt(p, { hint: '請點擊電腦，查看你的採證結果與總分等級', placement: 'bottom', pulse: true, id: 'libcomputer' });
