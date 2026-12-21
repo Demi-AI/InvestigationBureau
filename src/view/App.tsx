@@ -1,6 +1,6 @@
 // App.tsx — 遊戲主體（精簡版）：只保留「論文核對」主線。
 // 流程：前導畫面（AI 幻覺教學）→ 調查局主画面（3D 場景＋兩個入口）→ 論文核對流程
-// （上傳→教室黑板→證物袋→圖書館計分→圓桌追問→恭喜）→ 歷史紀錄瀏覽區。
+// （上傳→教室黑板→證物袋→資料室計分→圓桌追問→恭喜）→ 歷史紀錄瀏覽區。
 // 指引系統（手指指標＋教官提醒小視窗）常駐，各步驟由 PaperFlow 呼叫 window.IBGuide。
 import { useEffect, useState } from 'react';
 import SceneMount from '../scene/SceneMount.tsx';
@@ -29,7 +29,7 @@ export default function App() {
   const [paperMode, setPaperMode] = useState(false);
   // 教材檢視模式（3D 桌面「什麼是 AI 幻覺」按钮點開）
   const [showTeach, setShowTeach] = useState(false);
-  // 3D 熱點入口：點電腦／黑板／圓桌／圖書館電腦 → 開啟論文流程對應步驟
+  // 3D 熱點入口：點電腦／黑板／圓桌／資料室電腦 → 開啟論文流程對應步驟
   const [paperEntry, setPaperEntry] = useState<{ step: FlowStep; nonce: number } | null>(null);
   // 論文流程進度暫存（× 卸載期間保存，重掛接回）
   const [flowResume, setFlowResume] = useState<{ step: FlowStep; data: any; results: any } | null>(null);

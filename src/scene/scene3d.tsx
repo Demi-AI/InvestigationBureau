@@ -831,7 +831,7 @@ export function createScene3D() {
     // 查閱桌＋『校內試辦紀錄』資料夾。
     addDesk(-0.8, 1.1, 2.6, 1.3);
 
-    // 圖書館電腦：查閱桌上的 CRT＝採證結果熱點。
+    // 資料室電腦：查閱桌上的 CRT＝採證結果熱點。
     const comp = addCRT(-0.8, 0.78, 1.1, 0.35);
     const libSpot = spotOf('libcomputer');
     if (libSpot && comp.userData.screen) registerHotspot(comp.userData.screen, libSpot);

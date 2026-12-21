@@ -16,7 +16,7 @@ interface Props {
   onClose: () => void;
 }
 
-/** 圖書館電腦結果視窗（詳細版）。 */
+/** 資料室電腦結果視窗（詳細版）。 */
 export default function ResultWindow({ sections, results, onClose }: Props) {
   const wrongCount = wrongCountOf(results);
   const grade = gradeOf(wrongCount);
