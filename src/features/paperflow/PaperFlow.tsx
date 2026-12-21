@@ -89,8 +89,9 @@ export default function PaperFlow({ entry }: { entry?: { step: FlowStep; nonce: 
     };
     const hint = (text: string) => window.dispatchEvent(new CustomEvent('ib:scene-hint', { detail: { text } }));
     if (step === 'classroom') {
-      // 腳本：提示玩家點「教室」頁簽切換（不自動切）；抵達後手指指黑板
-      hint(atBoard ? '請點擊面前的黑板，開始逐段核對' : '請點上方「教室」頁簽，切換到教室');
+      // 腳本：上傳後視窗自動切換到教室；抵達後手指指黑板
+      go('school');
+      hint(atBoard ? '請點擊面前的黑板，開始逐段核對' : '正在切換到教室……');
     } else if (step === 'blackboard') {
       hint('比對黑板左右兩欄：左邊原文、右邊 AI 幻覺版；證物袋請勾出所有錯誤敘述');
     } else if (step === 'library') {

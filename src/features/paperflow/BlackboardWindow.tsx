@@ -83,6 +83,12 @@ export default function BlackboardWindow({ sections, onFinish, onClose }: Props)
     <div className="ibpf-overlay">
       <div className="ibpf-mask" onClick={onClose} />
       <div className="ibpf-stage">
+        {/* 視窗旁的教師 3D 立繪（與彈跳窗同款配置） */}
+        <aside className="ibpf-archivist" aria-label="教師">
+          <img className="ibpf-portrait-img" src="/assets/characters/teacher.webp" alt="教師" />
+          <strong>教師</strong>
+          <p>「左邊是論文原文、右邊是 AI 改寫版——逐段核對，勾出所有錯誤。」</p>
+        </aside>
         {/* 教師立繪：站在視窗旁 */}
         <aside className="ibpf-teacher" aria-label="指導教授">
           <img className="ibpf-portrait-img" src="/assets/characters/teacher.webp" alt="指導教授" />
