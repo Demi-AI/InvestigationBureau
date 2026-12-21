@@ -328,7 +328,7 @@ function initUI() {
 
   // ---------- 公開 API ----------
   const api = {
-    // 手動設定目前目標（覆盖推導结果，下一次狀態变更時還原）
+    // 手動設定目前目標（覆盖推導结果，下一次狀態變更時還原）
     setObjective(text) {
       manualObjective = text ? String(text) : null;
       render();
