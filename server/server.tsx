@@ -494,5 +494,4 @@ if(p==='/api/paper-evidence'){if(req.method!=='POST'){res.writeHead(405).end();r
 res.writeHead(404).end();return}
 await serveStatic(req,res,p)}catch{res.writeHead(404).end()}}).listen(port,'127.0.0.1',()=>console.log(`http://127.0.0.1:${port}`));
 
-// 開機暖機：預熱模型連線，第一次上傳不背冷啟動延遲（失敗不影響啟動）
-chatCompletion([{role:'user',content:'ping'}],{maxTokens:8,temperature:0,timeoutMs:20000}).catch(()=>{});
+// （開機暖機請求已移除：maxTokens 太小會被推理型模型吃光回空內容，反而污染熔斷器）
