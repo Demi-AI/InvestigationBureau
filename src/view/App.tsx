@@ -96,7 +96,8 @@ export default function App() {
         return;
       }
       if (tries >= 6) {
-        g?.pointAt('#start-paper-btn', { hint: '點擊這裡，開始你的第一篇論文調查', placement: 'top', pulse: true });
+        // 電腦熱點投影不到時退回文字提示（選單按钮已删，入口在場景电脑）
+        g?.hint('點擊書桌上的電腦，上傳你的第一篇論文');
         return;
       }
       tries += 1;
@@ -115,7 +116,7 @@ export default function App() {
         <div className="level">論文核對任務</div>
       </header>
       <div className="actions">
-        <button id="start-paper-btn" onClick={() => setPaperMode(true)}>📄 開始論文調查</button>
+        {/* 開始論文調查入口＝場景裡的電腦熱點；此處只留歷史紀錄 */}
         <button onClick={() => (window as any).IBHistory?.open()}>🗀 歷史紀錄</button>
       </div>
       {/* 指引系統（手指＋教官提醒小視窗）常駐；歷史紀錄區常駐（自帶開關） */}
