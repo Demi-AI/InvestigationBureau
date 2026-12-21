@@ -56,7 +56,7 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
   const guardRef = useRef<string>('');
 
   // 監聽 'ib:scene-change'（3D 場景引擎派發，detail {scene}）：
-  // 到 classroom 視為抵達教室；到 archive（圖書館）視為抵達圖書館。
+  // 到 classroom 視為抵達教室；到 archive（資料室）視為抵達資料室。
   useEffect(() => {
     const onRT = () => setAtRound(true);
     window.addEventListener('ib:roundtable', onRT);
@@ -74,7 +74,7 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
     return () => window.removeEventListener('ib:scene-change', onScene);
   }, []);
 
-  // 3D 熱點入口：點電腦／黑板／圓桌／圖書館電腦時跳到對應步驟（未上傳論文則提示）。
+  // 3D 熱點入口：點電腦／黑板／圓桌／資料室電腦時跳到對應步驟（未上傳論文則提示）。
   useEffect(() => {
     if (!entry) return;
     if (entry.step === 'upload') { setStep('upload'); return; }
@@ -331,7 +331,7 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
         />
       )}
 
-      {/* ---- library：到圖書館看結果 ---- */}
+      {/* ---- library：到資料室看結果 ---- */}
       {step === 'library' && data && (
         <div className="ibpf-panel">
           <h2>資料室 · 電腦</h2>

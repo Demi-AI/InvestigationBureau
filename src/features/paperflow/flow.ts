@@ -1,4 +1,4 @@
-// flow.ts — 論文核對主流程（上傳→教室黑板→圖書館→圓桌追問）的純邏輯層。
+// flow.ts — 論文核對主流程（上傳→教室黑板→資料室→圓桌追問）的純邏輯層。
 // 契約（主代理固定）：
 //   PaperSection { id,index,title,originalText,aiText,hallucinationType,evidence:{question,options:[{id,text,correct}],explain} }
 //   PaperFlowData { title, lang, sections }
