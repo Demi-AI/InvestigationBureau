@@ -1,0 +1,324 @@
+// flow.ts — 論文核對主流程（上傳→教室黑板→圖書館→圓桌追問）的純邏輯層。
+// 契約（主代理固定）：
+//   PaperSection { id,index,title,originalText,aiText,hallucinationType,evidence:{question,options:[{id,text,correct}],explain} }
+//   PaperFlowData { title, lang, sections }
+//   CheckResult { sectionId, chosenId, correct }
+//   Grade 'A'|'B'|'C'|'D'（A 錯 1-2、B 錯 3-4、C 錯 5-7、D 錯 8+）
+// 端點：POST /api/paper-sections {text}→{title,lang,sections}
+//       POST /api/paper-hallucinate {sections}→加 aiText/hallucinationType
+//       POST /api/paper-evidence {sections}→加 evidence
+// 事件：'ib:paper-uploaded'、'ib:section-checked'、'ib:flow-grade'、'ib:interview-wrong'
+//
+// 型別說明：共用契約檔 src/data/paper-flow.tsx 由平行 agent 建立；本檔先以
+// 結構相同的本地型別（stub）實作，整合階段可直接Swap 成 import（結構型別相容）。
+// 純邏輯全部在此 export，供 node --test 直接測試；元件檔不含業務邏輯。
+
+// ---------- 契約型別（本地 stub，與 src/data/paper-flow.tsx 結構一致） ----------
+
+/** 證物袋選項 */
+export interface EvidenceOption {
+  id: string;
+  text: string;
+  correct: boolean;
+}
+
+/** 證物袋：每段一個提問＋選項＋解釋 */
+export interface Evidence {
+  question: string;
+  options: EvidenceOption[];
+  explain: string;
+}
+
+/** 論文的一段：原文／AI 幻覺版／幻覺類型／證物袋 */
+export interface PaperSection {
+  id: string;
+  index: number;
+  title: string;
+  originalText: string;
+  aiText: string;
+  hallucinationType: string;
+  evidence: Evidence;
+}
+
+/** 一篇論文的完整流程資料 */
+export interface PaperFlowData {
+  title: string;
+  lang: string;
+  sections: PaperSection[];
+}
+
+/** 玩家對某一段的採證結果 */
+export interface CheckResult {
+  sectionId: string;
+  chosenId: string;
+  correct: boolean;
+}
+
+/** 總分等級：A 錯 1-2、B 錯 3-4、C 錯 5-7、D 錯 8+（錯 0 亦為 A） */
+export type Grade = 'A' | 'B' | 'C' | 'D';
+
+/** 流程步驟狀態機 */
+export type FlowStep = 'upload' | 'classroom' | 'blackboard' | 'library' | 'interview' | 'done';
+
+// ---------- 事件名（與主代理契約一致） ----------
+
+export const EVT_UPLOADED = 'ib:paper-uploaded';
+export const EVT_SECTION_CHECKED = 'ib:section-checked';
+export const EVT_FLOW_GRADE = 'ib:flow-grade';
+export const EVT_INTERVIEW_WRONG = 'ib:interview-wrong';
+
+// ---------- 情境提示文案（繁中、調查員口吻；由 PaperFlow 內部管理） ----------
+
+export const FLOW_HINTS: Record<FlowStep, string> = {
+  upload: '調查員，請上傳一篇論文（支援 .txt／.md／.pdf）。PDF 若解析失敗，請先轉存為文字檔再上傳。',
+  classroom: '收到文件了。請切換到教室，走到黑板前——上面貼著原文與 AI 改寫後的版本，逐段核對。',
+  blackboard: '比對黑板上的兩欄文字：左邊是原文，右邊是 AI 的幻覺版。每核對一段，就從證物袋選出正確判讀。',
+  library: '核對完畢。請到圖書館，走到電腦前查看你的採證結果與總分等級。',
+  interview: '請回到調查室，坐到圓桌。鑑識教官、教師與檔案管理員只想聊聊你判讀錯的那幾段。',
+  done: '任務完成。你已讀完一篇論文——每一段都親眼核對過，這正是調查員的功夫。',
+};
+
+/** 各步驟的次要指引（走到定點後才顯示的操作提示）。 */
+export const FLOW_SUBHINTS: Partial<Record<FlowStep, string>> = {
+  classroom: '走到黑板前，點一下黑板就能開始逐段核對。',
+  library: '找到那台電腦——檔案管理員把結果存在裡面了。',
+  interview: '圓桌旁三個人都豎著耳朵，答錯的段落他們可不放過。',
+};
+
+// ---------- 計分 ----------
+
+/** 錯 N 段 → 等級：0-2 錯 A、3-4 錯 B、5-7 錯 C、8+ 錯 D。 */
+export function gradeOf(wrongCount: number): Grade {
+  const w = Math.max(0, Math.floor(Number(wrongCount) || 0));
+  if (w <= 2) return 'A';
+  if (w <= 4) return 'B';
+  if (w <= 7) return 'C';
+  return 'D';
+}
+
+/** 等級的中文說明（結果視窗用）。 */
+export const GRADE_LABELS: Record<Grade, string> = {
+  A: '頂尖調查員——幾乎沒被 AI 牽著走。',
+  B: '稱職調查員——避開了大部分陷阱，還有兩处可以再琢磨。',
+  C: '菜鳥上路——AI 的幻覺至少騙過你一半。',
+  D: '小心起義——你幾乎照單全收 AI 說的話。',
+};
+
+// ---------- 流程步驟推導 ----------
+
+const ORDER: FlowStep[] = ['upload', 'classroom', 'blackboard', 'library', 'interview', 'done'];
+
+/** 狀態機中的下一步（done 之後沒有下一步，回傳 null）。 */
+export function nextStep(step: FlowStep): FlowStep | null {
+  const i = ORDER.indexOf(step);
+  if (i < 0 || i >= ORDER.length - 1) return null;
+  return ORDER[i + 1];
+}
+
+/** 步驟在狀態機中的序号（0 起；未知步驟回傳 -1）。 */
+export function stepIndex(step: FlowStep): number {
+  return ORDER.indexOf(step);
+}
+
+// ---------- 採證結果累計 ----------
+
+/**
+ * 把一筆 CheckResult 併入清單：同一 sectionId 只保留最新一筆（重答時覆蓋）。
+ */
+export function appendCheck(results: CheckResult[], r: CheckResult): CheckResult[] {
+  const rest = results.filter((x) => x.sectionId !== r.sectionId);
+  return [...rest, { sectionId: String(r.sectionId), chosenId: String(r.chosenId), correct: !!r.correct }];
+}
+
+/** 所有段落都已有採證結果嗎？（sections 為空時視為已完成） */
+export function allChecked(results: CheckResult[], sections: PaperSection[]): boolean {
+  if (!sections.length) return true;
+  const done = new Set(results.map((r) => r.sectionId));
+  return sections.every((s) => done.has(s.id));
+}
+
+/** 目前完成了幾段（只計sections 內、且不重複）。 */
+export function checkedCount(results: CheckResult[], sections: PaperSection[]): number {
+  const ids = new Set(sections.map((s) => s.id));
+  return results.filter((r) => ids.has(r.sectionId)).length;
+}
+
+/** 答錯的段數。 */
+export function countWrong(results: CheckResult[], sections: PaperSection[]): number {
+  const ids = new Set(sections.map((s) => s.id));
+  return results.filter((r) => ids.has(r.sectionId) && !r.correct).length;
+}
+
+// ---------- 答錯摘要（WrongInterview 的上下文；wrong-summarizer 概念） ----------
+
+/** 單一段落的答錯摘要。 */
+export interface WrongItem {
+  sectionId: string;
+  index: number;
+  title: string;
+  hallucinationType: string;
+  chosenId: string;
+  chosenText: string;
+  correctId: string;
+  correctText: string;
+  explain: string;
+}
+
+/** 從段落與採證結果組出所有答錯段的摘要。 */
+export function buildWrongItems(sections: PaperSection[], results: CheckResult[]): WrongItem[] {
+  const byId = new Map(results.map((r) => [r.sectionId, r]));
+  const items: WrongItem[] = [];
+  for (const s of sections) {
+    const r = byId.get(s.id);
+    if (!r || r.correct) continue;
+    const chosen = s.evidence.options.find((o) => o.id === r.chosenId);
+    const right = s.evidence.options.find((o) => o.correct);
+    items.push({
+      sectionId: s.id,
+      index: s.index,
+      title: s.title,
+      hallucinationType: s.hallucinationType,
+      chosenId: r.chosenId,
+      chosenText: chosen ? chosen.text : '（未選）',
+      correctId: right ? right.id : '',
+      correctText: right ? right.text : '',
+      explain: s.evidence.explain,
+    });
+  }
+  return items;
+}
+
+/**
+ * 把答錯摘要組成長句，供 /api/interview-round 當提問上下文。
+ * 例：「我在核對論文《X》時判讀錯了 2 段：第 1 段「方法」我選了『樣本數充足』，
+ * 正確答案是『樣本僅 12 人』。……」
+ */
+export function buildWrongContext(paperTitle: string, wrongItems: WrongItem[]): string {
+  const title = String(paperTitle || '').trim() || '未命名論文';
+  if (!wrongItems.length) return `我在核對論文《${title}》時全部判讀正確，沒有要追問的錯誤。`;
+  const parts = wrongItems.map(
+    (w) =>
+      `第 ${w.index + 1} 段「${w.title}」我選了「${w.chosenText}」，正確答案是「${w.correctText}」（${w.explain}）`,
+  );
+  return `我在核對論文《${title}》時判讀錯了 ${wrongItems.length} 段：${parts.join('；')}。請就這些錯誤逐一提問。`;
+}
+
+/** 圓桌追問的每一輪：一個答錯段對應一輪（角色輪流問玩家）。 */
+export interface InterviewTurn {
+  sectionId: string;
+  index: number;
+  title: string;
+  /** 角色的追問文案（含玩家選錯的選項與正確答案提示）。 */
+  question: string;
+  /** 玩家可選的選項（直接沿用該段證物袋的 4 個選項）。 */
+  options: EvidenceOption[];
+  correctId: string;
+  explain: string;
+}
+
+/** 由答錯摘要組出追問輪次。 */
+export function buildInterviewTurns(sections: PaperSection[], results: CheckResult[]): InterviewTurn[] {
+  return buildWrongItems(sections, results).map((w) => {
+    const s = sections.find((x) => x.id === w.sectionId)!;
+    return {
+      sectionId: w.sectionId,
+      index: w.index,
+      title: w.title,
+      question: `第 ${w.index + 1} 段「${w.title}」你選了「${w.chosenText}」。這一段 AI 的寫法是「${w.hallucinationType}」——你現在覺得正確的判斷是什麼？`,
+      options: s.evidence.options,
+      correctId: w.correctId,
+      explain: w.explain,
+    };
+  });
+}
+
+/** 追問輪的回答判定：選對 correctId 即過關。 */
+export function evaluateRetry(chosenId: string, correctId: string): boolean {
+  return String(chosenId) === String(correctId);
+}
+
+// ---------- 端點呼叫（fetchFn 可注入，測試用 stub） ----------
+
+/** 呼叫一個 POST 端點並回傳 JSON；HTTP 失敗時 throw。 */
+async function postJson(url: string, body: unknown, fetchFn?: (url: string, opts: any) => Promise<any>): Promise<any> {
+  const doFetch = fetchFn || fetch;
+  const res = await doFetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res || !res.ok) throw new Error('論文處理請求失敗，請稍後再試');
+  return res.json();
+}
+
+/**
+ * 依序呼叫三個端點完成上傳管線：
+ * /api/paper-sections → /api/paper-hallucinate → /api/paper-evidence。
+ * 後兩步回傳的 sections 依 index 併回基準 sections（保留原始欄位）。
+ */
+export async function requestPaperUpload(
+  text: string,
+  fetchFn?: (url: string, opts: any) => Promise<any>,
+): Promise<PaperFlowData> {
+  const raw = String(text || '');
+  const base = await postJson('/api/paper-sections', { text: raw }, fetchFn);
+  if (!base || !Array.isArray(base.sections)) throw new Error('論文分段回應格式錯誤');
+  const hallucinated = await postJson('/api/paper-hallucinate', { sections: base.sections }, fetchFn);
+  const evidenced = await postJson('/api/paper-evidence', { sections: (hallucinated && hallucinated.sections) || [] }, fetchFn);
+  const finalSections = (evidenced && evidenced.sections) || [];
+  return {
+    title: String(base.title || '未命名論文'),
+    lang: String(base.lang || 'zh-TW'),
+    sections: mergeSections(base.sections, finalSections),
+  };
+}
+
+/** 以 index 為鍵把增量欄位（aiText／hallucinationType／evidence）併回基準段落。 */
+export function mergeSections(base: PaperSection[], extra: PaperSection[]): PaperSection[] {
+  const byIndex = new Map(extra.map((s) => [Number(s.index), s]));
+  return base.map((s, i) => {
+    const e = byIndex.get(Number(s.index ?? i));
+    return e ? { ...s, ...e, index: Number(s.index ?? i) } : s;
+  });
+}
+
+/**
+ * 圓桌追問一輪：把答錯上下文送到現有的 /api/interview-round。
+ * body 沿用契約 {question, level, history}；回傳 {replies} 或 throw。
+ */
+export async function requestWrongRound(
+  context: string,
+  fetchFn?: (url: string, opts: any) => Promise<any>,
+): Promise<any> {
+  const body = {
+    question: String(context || '').slice(0, 500),
+    level: 0,
+    history: [],
+  };
+  return postJson('/api/interview-round', body, fetchFn);
+}
+
+// ---------- 檔案讀取／PDF 簡單抽取 ----------
+
+/**
+ * 從 PDF 的二進位文字表示中做最簡單的文字抽取：
+ * 抓 Tj／TJ 運算子前面的字串。抽不到（少于 20 字）時回傳空字串，
+ * 由 UI 提示玩家改傳 .txt／.md。
+ */
+export function extractPdfText(raw: string): string {
+  const src = String(raw || '');
+  const found: string[] = [];
+  const re = /\(((?:[^()\\]|\\.)*)\)\s*Tj/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(src)) !== null) {
+    const t = m[1].replace(/\\([()\\])/g, '$1');
+    if (t.trim()) found.push(t);
+  }
+  const reTJ = /\[((?:[^\][]|\\.)*)\]\s*TJ/g;
+  while ((m = reTJ.exec(src)) !== null) {
+    const inner = m[1].replace(/\((?:[^()\\]|\\.)*\)/g, (s) => s.slice(1, -1)).replace(/\\([()\\])/g, '$1');
+    if (inner.trim()) found.push(inner);
+  }
+  const text = found.join(' ').trim();
+  return text.length >= 20 ? text : '';
+}
