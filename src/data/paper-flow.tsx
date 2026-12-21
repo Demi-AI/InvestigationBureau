@@ -101,12 +101,31 @@ export function segmentFallback(text: string): SegmentedPaper {
     sections.push({ id: 'sec-1', index: 1, title: lang === 'zh' ? '全文' : 'Full Text', originalText: raw });
   }
 
+  // 段數守衛：OCR／無結構文本可能切出十幾二十段（遊戲節奏是數回合核對），
+  // 超過 8 段時反覆合併「相鄰最短」的兩段，直到 ≤8 段。
+  while (sections.length > 8) {
+    let best = 0;
+    let bestLen = Infinity;
+    for (let i = 0; i < sections.length - 1; i++) {
+      const L = sections[i].originalText.length + sections[i + 1].originalText.length;
+      if (L < bestLen) { bestLen = L; best = i; }
+    }
+    const a = sections[best];
+    const b = sections[best + 1];
+    sections.splice(best, 2, {
+      id: a.id, index: 0, title: a.title,
+      originalText: a.originalText + '\n\n' + b.originalText,
+    });
+    sections.forEach((s, i) => { s.id = 'sec-' + (i + 1); s.index = i + 1; });
+  }
+
   // 尺寸守衛：單段過長（例如 pdf.js 把全文抽成一大行、沒有分段 markers）時，
   // 依句讀邊界切成小段，避免「一整篇只有一段」無法逐段核對。
   // 每段大小依全文長度調整，把總段數控制在約 8 段以內（對應遊戲數回合核對節奏）。
   const totalLen = sections.reduce((n, s) => n + s.originalText.length, 0);
   const CHUNK = Math.max(1200, Math.ceil(totalLen / 8));
-  const MAX_SECTION = Math.max(1500, CHUNK);
+  // 閾值放寬為 CHUNK×2：合併後的中等段落不再被拆回（否則兩個守衛會互相打架、段數失控）
+  const MAX_SECTION = Math.max(1500, CHUNK * 2);
   const split: SegmentedSection[] = [];
   for (const s of sections) {
     if (s.originalText.length <= MAX_SECTION) { split.push(s); continue; }
