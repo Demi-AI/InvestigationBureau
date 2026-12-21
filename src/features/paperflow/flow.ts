@@ -387,10 +387,69 @@ async function tryInflate(slice: Uint8Array): Promise<Uint8Array | null> {
   }
 }
 
+// ---------- pdf.js（CDN）：完整 PDF 文字抽取 ----------
+
+let pdfjsLoading: Promise<any> | null = null;
+
+/** 從 CDN 動態載入 pdf.js（僅瀏覽器環境）；載入失敗或逾時回 null。 */
+function loadPdfJs(timeoutMs = 8000): Promise<any> {
+  if (typeof document === 'undefined') return Promise.resolve(null);
+  const w = window as any;
+  if (w.pdfjsLib) return Promise.resolve(w.pdfjsLib);
+  if (pdfjsLoading) return pdfjsLoading;
+  pdfjsLoading = new Promise((resolve) => {
+    const script = document.createElement('script');
+    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    const timer = setTimeout(() => resolve(null), timeoutMs);
+    script.onload = () => {
+      clearTimeout(timer);
+      try {
+        w.pdfjsLib.GlobalWorkerOptions.workerSrc =
+          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        resolve(w.pdfjsLib);
+      } catch {
+        resolve(null);
+      }
+    };
+    script.onerror = () => {
+      clearTimeout(timer);
+      resolve(null);
+    };
+    document.head.appendChild(script);
+  });
+  return pdfjsLoading;
+}
+
+/**
+ * 用 pdf.js 抽 PDF 文字：處理 CID 字型、ToUnicode 對應、UTF-16、壓縮串流等各種情況
+ * （中文論文 PDF 也能讀）。需要網路載入函式庫；失敗回空字串，由呼叫端改用內建抽取。
+ */
+export async function extractPdfWithPdfJs(bytes: Uint8Array): Promise<string> {
+  const pdfjs = await loadPdfJs();
+  if (!pdfjs) return '';
+  try {
+    // pdf.js 可能接管 ArrayBuffer，給它一份副本
+    const doc = await pdfjs.getDocument({ data: bytes.slice() }).promise;
+    let text = '';
+    const maxPages = Math.min(doc.numPages, 80);
+    for (let i = 1; i <= maxPages; i++) {
+      const page = await doc.getPage(i);
+      const tc = await page.getTextContent();
+      const pageText = (tc.items as any[])
+        .map((it) => (it && typeof it.str === 'string' ? it.str : ''))
+        .join('');
+      text += pageText + '\n';
+    }
+    return text.replace(/\u0000/g, '').trim();
+  } catch {
+    return '';
+  }
+}
+
 /**
  * PDF 深層文字抽取：掃描所有 stream…endstream 區塊，能解壓（FlateDecode）的就解壓，
  * 再從內容抽 Tj／TJ／十六進位字串。只保留可讀fragment（過 isReadableText）。
- * 回傳空字串代表抽不到（掃描檔／純圖片 PDF）。
+ * 回傳空字串代表抽不到（掃描檔／純圖片 PDF）。離線備援用。
  */
 export async function extractPdfTextDeep(bytes: Uint8Array): Promise<string> {
   const latin1 = new TextDecoder('latin1').decode(bytes);

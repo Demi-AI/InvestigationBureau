@@ -14,6 +14,7 @@ import {
   FLOW_HINTS,
   FLOW_SUBHINTS,
   extractPdfTextDeep,
+  extractPdfWithPdfJs,
   isReadableText,
   nextStep,
   requestPaperUpload,
@@ -92,9 +93,11 @@ export default function PaperFlow() {
       if (isTextFile(file.name)) {
         text = await file.text();
       } else if (/\.pdf$/i.test(file.name)) {
-        // PDF：深層抽取（解壓縮串流＋字面／十六進位字串）；抽不到就請玩家轉存 txt
+        // PDF：先試 pdf.js（CID 字型／ToUnicode／UTF-16 都讀得了，需網路載入函式庫），
+        // 失敗再用內建深層抽取（離線備援，處理常見壓縮串流）。都抽不到就請玩家轉存 txt。
         const bytes = new Uint8Array(await file.arrayBuffer());
-        text = await extractPdfTextDeep(bytes);
+        text = await extractPdfWithPdfJs(bytes);
+        if (!text) text = await extractPdfTextDeep(bytes);
         if (!text) {
           setError('這份 PDF 抽不出文字（可能是掃描檔或圖片型 PDF）。請改傳 .txt 或 .md 檔。');
           return;
