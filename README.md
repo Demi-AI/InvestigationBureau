@@ -37,7 +37,7 @@
 - **回應快取**：`/api/paper-hallucinate` 與 `/api/paper-evidence` 以輸入 sha256 快取——同一份檔案第二次起秒回；加上 OCR 快取與**開機暖機**，上傳速度穩定。
 - **熔斷器**：任何一次模型失敗 → 斷路 120s 直接走 fallback；啟動時探測（探測需給足 maxTokens）。
 - **幻覺類型六鍵**：`fake_source`／`unsupported`／`outdated`／`leap`／`cherry`／`sound`；模型自創的 type 會被歸位到六鍵（保留模型 aiText/errors）。
-- **自由追問端點**（`POST /api/interview-ask`）：載入 `interviewer.md`＋自由提問契約（角色口吻、先回應問題、指出判讀錯在哪、給正確答案依據）；回覆一律過 `toTraditional()` **強制繁體**、必須引用原文摘取段；模型若回 JSON 自動拆 `question` 欄、剥 code fence；熔斷時走本地模板（同样繁體＋引用原文）。
+- **自由追問端點**（`POST /api/interview-ask`）：載入 `interviewer.md`＋自由提問契約（角色口吻、先回應問題、指出判讀錯在哪、給正確答案依據）；回覆一律過 `toTraditional()` **強制繁體**、必須引用原文摘取段；模型若回 JSON 自動拆 `question` 欄、去除 code fence；熔斷時走本地模板（同樣繁體＋引用原文）。
 
 ## 四、評分契約（固定規則，LLM 不碰）
 
