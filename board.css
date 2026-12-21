@@ -1,0 +1,355 @@
+/* board.css — 證據板：報告主張核對 overlay
+   視覺跟隨 style.css 的語言：深青綠＋暖木＋紙質感 */
+
+.ib-board-root {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+}
+
+.ib-board-shade {
+  position: absolute;
+  inset: 0;
+  background: #041218b9;
+  backdrop-filter: blur(3px);
+}
+
+.ib-board-window {
+  position: relative;
+  width: min(1080px, 94vw);
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  background: #f0ecdf;
+  color: #23363b;
+  border: 1px solid #d9bb85;
+  box-shadow: 0 24px 80px #0009;
+}
+
+.ib-board-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+  padding: 21px 26px 17px;
+  border-bottom: 1px solid #d5d2c7;
+}
+
+.ib-board-kicker {
+  color: #ac7c42;
+  font-weight: 900;
+  letter-spacing: 3px;
+  font-size: 10px;
+}
+
+.ib-board-top h2 {
+  margin: 5px 0 0;
+  font-size: 22px;
+}
+
+.ib-board-top-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ib-board-count {
+  font-size: 12px;
+  font-weight: 800;
+  color: #617278;
+  white-space: nowrap;
+}
+
+.ib-board-close {
+  border: 0;
+  background: transparent;
+  font-size: 30px;
+  line-height: 1;
+  color: #41575d;
+}
+
+.ib-board-body {
+  overflow: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 0;
+}
+
+/* --- 左側：報告閱讀視圖 --- */
+
+.ib-report-pane {
+  padding: 23px 26px 28px;
+  border-right: 1px solid #d5d2c7;
+  min-width: 0;
+}
+
+.ib-kicker {
+  display: block;
+  color: #a67843;
+  font-weight: 900;
+  letter-spacing: 2px;
+  font-size: 10px;
+}
+
+.ib-report-title {
+  margin: 7px 0 12px;
+  font-size: 17px;
+}
+
+.ib-report-text {
+  background: #fffdfa;
+  border: 1px solid #d2cbbd;
+  border-left: 4px solid #bc8d52;
+  padding: 16px 18px;
+  font-size: 14px;
+  line-height: 2;
+  color: #33494e;
+  margin: 0 0 10px;
+}
+
+.ib-claim-hit {
+  background: #f6e3b4;
+  border-bottom: 2px solid #ac7c42;
+  padding: 1px 3px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.ib-claim-hit:hover,
+.ib-claim-hit:focus-visible {
+  background: #efcf8a;
+  outline: none;
+}
+
+.ib-claim-hit.ib-claim-done {
+  background: #d8e6dd;
+  border-bottom-color: #3f6f63;
+}
+
+.ib-report-hint {
+  font-size: 12px;
+  color: #617278;
+  line-height: 1.7;
+  margin: 10px 0 0;
+}
+
+/* 主張列表（定位失敗時的降級視圖） */
+
+.ib-claims-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ib-claim-item {
+  display: block;
+  width: 100%;
+  background: #fffdfa;
+  border: 1px solid #d2cbbd;
+  text-align: left;
+  padding: 12px;
+  color: #283b40;
+}
+
+.ib-claim-item:hover {
+  border-color: #ac7d45;
+}
+
+.ib-claim-item strong {
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.ib-claim-item small {
+  display: block;
+  color: #7e8c88;
+  margin-top: 4px;
+}
+
+/* --- 右側：主張卡片與證據板 --- */
+
+.ib-panel-pane {
+  padding: 23px 26px 28px;
+  background: #ece7d8;
+  min-width: 0;
+}
+
+.ib-panel-lead {
+  font-size: 13px;
+  color: #617278;
+  line-height: 1.8;
+  margin: 12px 0;
+}
+
+.ib-claim-card {
+  background: #fffdfa;
+  border: 1px solid #d2cbbd;
+  border-top: 4px solid #66918b;
+  padding: 16px 18px 20px;
+  margin-top: 12px;
+}
+
+.ib-claim-quote {
+  margin: 10px 0 4px;
+  padding: 10px 12px;
+  background: #fbf3e6;
+  border-left: 4px solid #ac7d45;
+  font-size: 14px;
+  line-height: 1.8;
+  color: #33494e;
+}
+
+.ib-field {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  margin: 16px 0 6px;
+  color: #41575d;
+}
+
+.ib-evidence-select,
+.ib-reason {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #bfc5be;
+  background: #fff;
+  color: #25383d;
+}
+
+.ib-reason {
+  min-height: 84px;
+  resize: vertical;
+}
+
+.ib-type-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ib-type-btn {
+  border: 1px solid #bfc5be;
+  background: #fffdfa;
+  color: #41575d;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ib-type-btn:hover {
+  border-color: #ac7d45;
+}
+
+.ib-type-btn.ib-type-selected {
+  background: #294b53;
+  border-color: #294b53;
+  color: #f4eee2;
+}
+
+.ib-submit {
+  border: 0;
+  background: #294b53;
+  color: #fff;
+  padding: 12px 18px;
+  font-weight: 800;
+  margin-top: 16px;
+  width: 100%;
+}
+
+.ib-submit:hover {
+  background: #3e6b6e;
+}
+
+.ib-warn {
+  background: #f3e0d3;
+  border-left: 4px solid #b96a3c;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #6d4a32;
+  margin: 12px 0 0;
+}
+
+.ib-warn[hidden] {
+  display: none;
+}
+
+/* 已核對狀態 */
+
+.ib-answered-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.ib-score-badge {
+  background: #294b53;
+  color: #f4eee2;
+  font-size: 13px;
+  font-weight: 900;
+  padding: 5px 12px;
+  letter-spacing: 1px;
+}
+
+.ib-score-0,
+.ib-score-1 {
+  background: #8a4a34;
+}
+
+.ib-score-2 {
+  background: #ac7c42;
+}
+
+.ib-score-3 {
+  background: #3f6f63;
+}
+
+.ib-feedback {
+  background: #e5ddc9;
+  border-left: 4px solid #ab7943;
+  padding: 12px;
+  line-height: 1.8;
+  font-size: 12px;
+  margin: 12px 0;
+}
+
+.ib-answer-summary {
+  font-size: 12px;
+  color: #617278;
+  line-height: 1.7;
+  margin: 8px 0 0;
+}
+
+/* 窄螢幕：堆疊 */
+
+@media (max-width: 860px) {
+  .ib-board-window {
+    width: 96vw;
+    max-height: 94dvh;
+  }
+
+  .ib-board-body {
+    grid-template-columns: 1fr;
+  }
+
+  .ib-report-pane {
+    border-right: 0;
+    border-bottom: 1px solid #d5d2c7;
+    padding: 17px;
+  }
+
+  .ib-panel-pane {
+    padding: 17px;
+  }
+
+  .ib-board-top {
+    padding: 16px;
+  }
+
+  .ib-board-top h2 {
+    font-size: 18px;
+  }
+}
