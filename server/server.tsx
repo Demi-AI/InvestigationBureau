@@ -44,15 +44,15 @@ async function chatCompletion(messages:{role:string;content:string}[],{maxTokens
 
 async function readJsonBody(req:IncomingMessage,maxBytes=200000):Promise<any>{let body='';for await(const c of req){body+=c;if(body.length>maxBytes)throw new Error('body too large')}return JSON.parse(body)}
 
-// ---- 論文幻覺核對流程（paper-flow）：三個端點 + tools/*.md 當 system prompt ----
+// ---- 論文幻覺核對流程（paper-flow）：端點 + Skill/reference/*.md 當 system prompt ----
 // LLM 一律失敗走 fallback 模板（行為與現有端點一致）；標準答案與計分固定在
 // src/data/paper-flow.tsx，模型只負責生成內容，不碰計分。
 
 const toolCache:Record<string,string>={};
 async function loadTool(name:string):Promise<string>{
   if(toolCache[name])return toolCache[name];
-  const text=await readFile(resolve(root,'tools',name+'.md'),'utf8');
-  if(!text.trim())throw new Error('工具提示詞檔是空的：tools/'+name+'.md');
+  const text=await readFile(resolve(root,'Skill','reference',name+'.md'),'utf8');
+  if(!text.trim())throw new Error('工具提示詞檔是空的：Skill/reference/'+name+'.md');
   toolCache[name]=text;return text;
 }
 // 模型輸出的 JSON 可能夾帶說明文字或 markdown 圍欄，取最外層 {...} 寬鬆解析。
@@ -65,7 +65,7 @@ function parseJsonLoose(text:string):any{
 const TYPE_SET=new Set<string>(HALLUCINATION_TYPES);
 
 // POST /api/paper-sections {text} → {title, lang, sections:[{id,index,title,originalText}]}
-// 依論文實際結構切分章節（提示詞：tools/paper-reader.md）；失敗走 segmentFallback。
+// 依論文實際結構切分章節（提示詞：Skill/reference/paper-reader.md）；失敗走 segmentFallback。
 async function paperSections(req:IncomingMessage,res:ServerResponse):Promise<void>{
   try{
     const parsed=await readJsonBody(req,200000);
@@ -94,7 +94,7 @@ async function paperSections(req:IncomingMessage,res:ServerResponse):Promise<voi
 }
 
 // POST /api/paper-hallucinate {sections} → sections 加 aiText 與 hallucinationType
-// （提示詞：tools/hallucinator.md）；失敗（或單段無效）走 hallucinateFallback。
+// （提示詞：Skill/reference/hallucinator.md）；失敗（或單段無效）走 hallucinateFallback。
 async function paperHallucinate(req:IncomingMessage,res:ServerResponse):Promise<void>{
   try{
     const parsed=await readJsonBody(req,200000);
@@ -123,7 +123,7 @@ async function paperHallucinate(req:IncomingMessage,res:ServerResponse):Promise<
 }
 
 // POST /api/paper-evidence {sections} → sections 加 evidence
-// （提示詞：tools/evidence-maker.md）；失敗（或單段無效）走 evidenceFallback。
+// （提示詞：Skill/reference/evidence-maker.md）；失敗（或單段無效）走 evidenceFallback。
 async function paperEvidence(req:IncomingMessage,res:ServerResponse):Promise<void>{
   try{
     const parsed=await readJsonBody(req,200000);
@@ -150,7 +150,7 @@ async function paperEvidence(req:IncomingMessage,res:ServerResponse):Promise<voi
 }
 
 // POST /api/interview-wrong {paperTitle, wrongItems, speaker, history} → 圓桌追問一輪
-// （提示詞：tools/interviewer.md）；LLM 失敗時走本地備援追問（從 wrongItems 取第一段）。
+// （提示詞：Skill/reference/interviewer.md）；LLM 失敗時走本地備援追問（從 wrongItems 取第一段）。
 async function interviewWrong(req:IncomingMessage,res:ServerResponse):Promise<void>{
   try{
     const parsed=await readJsonBody(req,200000);

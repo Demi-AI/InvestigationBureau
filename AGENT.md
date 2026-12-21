@@ -4,7 +4,7 @@
 
 - 契約與 fallback：[src/data/paper-flow.tsx](src/data/paper-flow.tsx)（型別、`gradeOf` 計分、三個 fallback 模板）
 - 後端端點：[server/server.tsx](server/server.tsx)（`/api/paper-sections`、`/api/paper-hallucinate`、`/api/paper-evidence`）
-- LLM 提示詞：[tools/](tools/)（四個工具的 `.md`，server 讀入當 system prompt）
+- LLM 提示詞：[Skill/reference/](Skill/reference/)（五個工具的 `.md`，server 讀入當 system prompt）
 - 工具索引：[Skill.md](Skill.md)
 
 ## 流程與四個工具的運用時機

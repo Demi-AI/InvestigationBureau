@@ -1,6 +1,6 @@
 // paper-flow.test.tsx — 論文核對流程測試。
 // 涵蓋：gradeOf 四檔邊界、fallback 切分（markdown 標題＋純空行）、fallback 幻覺注入、
-// fallback 證物選項恰好 1 correct、四個 tools/*.md 存在且非空且為繁體。
+// fallback 證物選項恰好 1 correct、五個 Skill/reference/*.md 存在且非空且為繁體。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -137,12 +137,12 @@ test('evidenceFallback：每段恰好 4 選項、恰好 1 個 correct，且問�
   assert.equal(odd['x'].options.filter(o => o.correct).length, 1);
 });
 
-// ---- 四個工具 .md：存在、非空、繁體 ----
+// ---- 五個工具 .md：存在、非空、繁體 ----
 
-test('四個 tools/*.md 存在、非空且為繁體中文', async () => {
-  const files = ['paper-reader.md', 'hallucinator.md', 'evidence-maker.md', 'wrong-summarizer.md'];
+test('五個 Skill/reference/*.md 存在、非空且為繁體中文', async () => {
+  const files = ['paper-reader.md', 'hallucinator.md', 'evidence-maker.md', 'wrong-summarizer.md', 'interviewer.md'];
   for (const f of files) {
-    const p = join(ROOT, 'tools', f);
+    const p = join(ROOT, 'Skill', 'reference', f);
     const info = await stat(p);
     assert.ok(info.size > 0, f + ' 不應該是空檔');
     const text = await readFile(p, 'utf8');
