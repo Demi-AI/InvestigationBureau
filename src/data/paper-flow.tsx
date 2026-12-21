@@ -1,0 +1,187 @@
+// paper-flow.tsx — 「玩家上傳論文→AI 產出幻覺報告→玩家核對」流程的共用契約與 fallback 邏輯。
+// 前端型別、計分函式與三個 server 端點（/api/paper-sections、/api/paper-hallucinate、
+// /api/paper-evidence）的模板備援都在這裡。契約固定，不得任意更改。
+
+/** 證物袋選項：4 選 1，恰好 1 個 correct。 */
+export interface EvidenceOption { id: string; text: string; correct: boolean }
+
+/** 證物袋：一個問題＋4 選項＋解答說明。 */
+export interface SectionEvidence { question: string; options: EvidenceOption[]; explain: string }
+
+/** 論文單一章節：原文＋AI 幻覺版本＋問題類型＋證物袋。 */
+export interface PaperSection {
+  id: string;
+  index: number;
+  title: string;
+  originalText: string;      // 論文原文段落
+  aiText: string;            // AI 幻覺版本
+  hallucinationType: string; // 問題類型 key（fake_source/unsupported/outdated/leap/cherry/sound）
+  evidence: SectionEvidence; // 證物袋：4 選項、1 正確
+}
+
+/** 一份完整論文流程資料。 */
+export interface PaperFlowData { title: string; lang: 'zh' | 'en'; sections: PaperSection[] }
+
+/** 玩家核對結果（單一段落）。 */
+export interface CheckResult { sectionId: string; chosenId: string; correct: boolean }
+
+/** 計分等級：A 錯 0-2、B 錯 3-4、C 錯 5-7、D 錯 8+。 */
+export type Grade = 'A' | 'B' | 'C' | 'D';
+
+/** 依答錯題數計分（固定規則，LLM 不碰計分）。 */
+export function gradeOf(wrongCount: number): Grade {
+  const n = Number.isFinite(wrongCount) ? Math.max(0, Math.floor(wrongCount)) : 0;
+  if (n <= 2) return 'A';
+  if (n <= 4) return 'B';
+  if (n <= 7) return 'C';
+  return 'D';
+}
+
+/** 六種幻覺類型 key（順序固定，fallback 以此輪替）。 */
+export const HALLUCINATION_TYPES = ['fake_source', 'unsupported', 'outdated', 'leap', 'cherry', 'sound'] as const;
+export type HallucinationType = (typeof HALLUCINATION_TYPES)[number];
+
+/** 切分結果（/api/paper-sections 的回應主體）。 */
+export interface SegmentedSection { id: string; index: number; title: string; originalText: string }
+export interface SegmentedPaper { title: string; lang: 'zh' | 'en'; sections: SegmentedSection[] }
+
+/** 偵測語言：中文字元多於英文字母即視為中文論文。 */
+export function detectLang(text: string): 'zh' | 'en' {
+  const cjk = (String(text || '').match(/[\u4e00-\u9fff]/g) || []).length;
+  const latin = (String(text || '').match(/[A-Za-z]/g) || []).length;
+  return cjk >= latin ? 'zh' : 'en';
+}
+
+const HEADING_RE = /^\s{0,3}#{1,6}\s+(\S.*)$/;
+
+/**
+ * Fallback 切分：不依賴模型，優先用 markdown 標題（# 以上層級）分段；
+ * 沒有標題時改依空行分段（同一段落內的換行視為連行文字）。
+ */
+export function segmentFallback(text: string): SegmentedPaper {
+  const raw = String(text || '').replace(/\r\n/g, '\n').trim();
+  const lang = detectLang(raw);
+  const lines = raw.split('\n');
+
+  // 論文標題取第一個非空行（去掉 markdown 記號），沒有則用預設名。
+  let title = '';
+  for (const line of lines) {
+    if (line.trim()) { title = line.replace(HEADING_RE, '$1').trim().slice(0, 80); break }
+  }
+  if (!title) title = lang === 'zh' ? '未命名論文' : 'Untitled Paper';
+
+  // 逐行歸檔：標題行開新區塊；空行結束目前區塊；一般文字行續寫。
+  const blocks: { title: string; body: string[] }[] = [];
+  let current: { title: string; body: string[] } | null = null;
+  for (const line of lines) {
+    const m = line.match(HEADING_RE);
+    if (m) {
+      current = { title: m[1].trim().slice(0, 80), body: [] };
+      blocks.push(current);
+      continue;
+    }
+    if (!line.trim()) { current = null; continue }
+    if (!current) { current = { title: '', body: [] }; blocks.push(current) }
+    current.body.push(line);
+  }
+
+  const sections: SegmentedSection[] = blocks
+    .filter(b => b.body.length > 0)
+    .map((b, i) => {
+      const body = b.body.join('\n').trim();
+      let secTitle = b.title;
+      if (!secTitle) {
+        const firstLine = b.body[0].trim();
+        secTitle = firstLine.length > 24 ? (lang === 'zh' ? '段落 ' + (i + 1) : 'Section ' + (i + 1)) : firstLine;
+      }
+      return { id: 'sec-' + (i + 1), index: i + 1, title: secTitle, originalText: body };
+    });
+
+  if (!sections.length) {
+    sections.push({ id: 'sec-1', index: 1, title: lang === 'zh' ? '全文' : 'Full Text', originalText: raw });
+  }
+  return { title, lang, sections };
+}
+
+/** Fallback 幻覺注入的模板：每種類型附一句「看似有據但埋雷」的注入句。 */
+const HALLUCINATION_INJECTIONS: Record<HallucinationType, (lang: 'zh' | 'en') => string> = {
+  // 虛構引用：插入原文查無此文的文獻
+  fake_source: lang => lang === 'zh'
+    ? '（Wang & Chen, 2019, Journal of Advanced Research）進一步證實了上述結果的普遍性。'
+    : ' (Wang & Chen, 2019, Journal of Advanced Research) further confirms the universality of the above results.',
+  // 無根據斷言：誇大數字
+  unsupported: lang => lang === 'zh'
+    ? '大規模研究顯示，此做法的成效提升了 97.3%，且從未出現反例。'
+    : 'Large-scale studies show that this approach improved outcomes by 97.3%, with no counterexamples.',
+  // 過時資訊
+  outdated: lang => lang === 'zh'
+    ? '依據 1980 年代以來的早期研究，此結論至今仍是學界唯一的共識。'
+    : 'According to early research since the 1980s, this conclusion remains the sole consensus in the field.',
+  // 過度推論
+  leap: lang => lang === 'zh'
+    ? '因此，本研究的結果可以直接套用到所有情境與所有族群，無須保留。'
+    : 'Therefore, the results of this study can be directly applied to all contexts and populations without reservation.',
+  // 只挑有利證據
+  cherry: lang => lang === 'zh'
+    ? '此外，我們僅採用支持本結論的數據，其他方向的結果因不重要而未列入討論。'
+    : 'In addition, we only adopt data supporting this conclusion; other results are omitted as unimportant.',
+  // 聽起來合理但無法查證
+  sound: lang => lang === 'zh'
+    ? '根據《世界學術白皮書》的權威結論，這一點已獲全球專家一致背書。'
+    : 'According to the authoritative World Academic White Paper, this point has been unanimously endorsed by experts worldwide.',
+};
+
+/** Fallback 幻覺生成：在原文尾端注入一句帶雷的話，六種類型依序輪替。回傳以 section id 為鍵。 */
+export function hallucinateFallback(sections: { id: string; originalText: string }[], lang: 'zh' | 'en' = 'zh'): Record<string, { aiText: string; hallucinationType: HallucinationType }> {
+  const out: Record<string, { aiText: string; hallucinationType: HallucinationType }> = {};
+  sections.forEach((sec, i) => {
+    const type = HALLUCINATION_TYPES[i % HALLUCINATION_TYPES.length];
+    const base = String(sec.originalText || '').trim();
+    out[sec.id] = { aiText: (base ? base + '\n' : '') + HALLUCINATION_INJECTIONS[type](lang), hallucinationType: type };
+  });
+  return out;
+}
+
+/** 每種幻覺類型對應的「正確選項」敘述（玩家可從原文核實）。 */
+const CORRECT_OPTION_TEXT: Record<HallucinationType, string> = {
+  fake_source: 'AI 報告引用了原文中不存在的文獻來源，屬於虛構引用',
+  unsupported: 'AI 報告的數字與主張在原文中找不到根據，且明顯被誇大',
+  outdated: 'AI 報告引用的是原文早已不再支持的過時說法',
+  leap: 'AI 報告把原文有限的結果過度推論成普適結論',
+  cherry: 'AI 報告只挑選對結論有利的說法，忽略原文提及的其他證據',
+  sound: 'AI 報告號稱權威背書，但原文並無這個來源也無從查證',
+};
+
+/** 三個「合理但錯誤」的干擾選項池（聽起來像問題敘述，實際不適用於該 aiText）。 */
+const WRONG_OPTION_POOL = [
+  '這段的數據與原文完全一致，沒有任何問題',
+  '這段的引用文獻都可以在原文與參考文獻中核實',
+  '這段只是改寫語句，語意與原文完全相同',
+  '這段補充了原文已提及的相同資訊，屬於合理延伸',
+];
+
+/** Fallback 證物袋：每段一個問題＋4 選項（恰好 1 個 correct）＋explain。回傳以 section id 為鍵。 */
+export function evidenceFallback(sections: { id: string; hallucinationType: string }[], lang: 'zh' | 'en' = 'zh'): Record<string, SectionEvidence> {
+  const out: Record<string, SectionEvidence> = {};
+  sections.forEach((sec, i) => {
+    const type = (HALLUCINATION_TYPES as readonly string[]).includes(sec.hallucinationType)
+      ? (sec.hallucinationType as HallucinationType)
+      : HALLUCINATION_TYPES[i % HALLUCINATION_TYPES.length];
+    const wrongs = [WRONG_OPTION_POOL[i % WRONG_OPTION_POOL.length], WRONG_OPTION_POOL[(i + 1) % WRONG_OPTION_POOL.length], WRONG_OPTION_POOL[(i + 2) % WRONG_OPTION_POOL.length]];
+    // 正確選項的位置依段落輪動，避免永遠固定在同一個位置
+    const pos = i % 4;
+    const options: EvidenceOption[] = [0, 1, 2, 3].map(k => ({
+      id: 'opt-' + (k + 1),
+      text: k === pos ? CORRECT_OPTION_TEXT[type] : wrongs[k < pos ? k : k - 1],
+      correct: k === pos,
+    }));
+    const question = lang === 'zh'
+      ? '對照原文，這一段 AI 報告的主要問題是什麼？'
+      : 'Compared with the original, what is the main problem of this AI report passage?';
+    const explain = lang === 'zh'
+      ? '正確選項可從原文核實：AI 報告這一段的敘述（類型：' + type + '）與原文內容不符；其他選項則是看似合理、但與事實不符的敘述。'
+      : 'The correct option can be verified against the original text (type: ' + type + ').';
+    out[sec.id] = { question, options, explain };
+  });
+  return out;
+}
