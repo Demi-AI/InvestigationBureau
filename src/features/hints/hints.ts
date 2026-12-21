@@ -1,8 +1,9 @@
-// hints.ts — 情境式提示系統（幻覺調查局）
-// 純邏輯狀態機（可在 node 測試）＋ 瀏覽器端 UI（DOM 自行建立，不改 index.html）。
-// API：window.IBHints = { setObjective, prompt, feedback, clear, reset }
+// hints.ts — 情境式提示系統（幻覺調查局，純邏輯模組）
+// 本檔只保留步驟引擎與反饋語句等純邏輯（node 測試依賴）；UI（頂部目標徽章＋底部提示列、
+// 事件監聽、window.IBHints 註冊）已移至 HintsBar.tsx（React 元件），API 形狀零改變：
+//   window.IBHints = { setObjective, prompt, feedback, clear, reset }
 //
-// 新動線（委托→主張核對→證據板→結案）：
+// 新動線（委託→主張核對→證據板→結案）：
 //   handoff（委託人交報告）→ collect-evidence（缺證物時到資料室收集原始資料）
 //   → check-claims（打開「報告主張核對」逐項核對）→ done（看結案總結）。
 // 進度信號：'scene:item'（收集證物）、'ib:scene-change'（造訪場景）、
@@ -11,7 +12,7 @@
 
 
 /** 單一步驟定義：目標文字＋輪播提示列 */
-interface StepDef {
+export interface StepDef {
   objective: string;
   hints: string[];
 }
@@ -22,9 +23,9 @@ export const STEPS: Record<string, StepDef> = {
   'handoff': {
     objective: '接收委託人交來的報告',
     hints: [
-      '學務組張組長把 AI 整理的報告交下來了——點桌上的報告，先弄清楚委托的是什麼。',
+      '學務組張組長把 AI 整理的報告交下來了——點桌上的報告，先弄清楚委託的是什麼。',
       '報告裡列了幾項主張，每一項都要用原始資料核對——先讀懂主張，才知道要找什麼證據。',
-      '委托人的問題只有一個：這份報告哪些能信、哪些不能。答案不在報告裡，在原始資料裡。',
+      '委託人的問題只有一個：這份報告哪些能信、哪些不能。答案不在報告裡，在原始資料裡。',
     ],
   },
   'collect-evidence': {
@@ -172,231 +173,17 @@ export function runSequence(events: [string, any][]) {
 
 // ---------- 反饋語句庫（絕不直接給答案） ----------
 
-const FEEDBACK_OK = [
+export const FEEDBACK_OK = [
   '核對有據——證據與判斷吻合，這就是一手資料的功夫。',
   '漂亮，這一項主張你處理得乾淨。繼續核對其他項。',
   '證據與判斷吻合。保持這種嚴謹，結案離你不遠了。',
 ];
-const FEEDBACK_RETRY = [
+export const FEEDBACK_RETRY = [
   '再核對一次原文——好像還少了一點，再想想。',
   '這個判斷和資料的範圍對不太上，回去翻翻原始紀錄。',
   '先別急，把主張拆成數字、引用、範圍，逐項再核對一次。',
 ];
 
-function pick(list: string[]): string {
+export function pick(list: string[]): string {
   return list[Math.floor(Math.random() * list.length)];
-}
-
-// ---------- 瀏覽器端 UI（DOM 自建，樣式在 hints.css，由檔頭靜態 import 載入） ----------
-
-function initUI() {
-  // 動態載入委託人角色（client.ts 自建 UI，不改 index.html／app.js）
-  import('../client/client.ts').catch(() => {
-    /* 委託人模組載入失敗不影響提示系統 */
-  });
-
-  const engine = createEngine();
-  let manualObjective: string | null = null; // setObjective() 的手動覆盖，reset 或 null 時改用推導
-  let hintIndex = 0;
-  let rotateTimer: ReturnType<typeof setInterval> | null = null;
-  let feedbackTimer: ReturnType<typeof setTimeout> | null = null;
-
-  // 頂部目標徽章
-  const badge = document.createElement('div');
-  badge.id = 'ibh-badge';
-  badge.innerHTML =
-    '<div class="ibh-badge-label">調查目標</div>' +
-    '<div class="ibh-badge-objective" id="ibhObjective"></div>' +
-    '<div class="ibh-badge-progress" id="ibhProgress"></div>';
-  document.body.appendChild(badge);
-
-  // 底部提示列（可收合）
-  const bar = document.createElement('div');
-  bar.id = 'ibh-bar';
-  bar.innerHTML = [
-    '<div class="ibh-bar-head" id="ibhBarHead" role="button" tabindex="0" aria-expanded="true">',
-    '<span class="ibh-icon">🔍</span><span class="ibh-title">調查提示</span>',
-    '<span class="ibh-toggle" id="ibhToggle">▾</span></div>',
-    '<div class="ibh-bar-body" id="ibhBody"><p class="ibh-hint" id="ibhHint"></p>',
-    '<p class="ibh-feedback" id="ibhFeedback" hidden></p></div>',
-  ].join('');
-  document.body.appendChild(bar);
-
-  const elObjective = badge.querySelector('#ibhObjective') as HTMLElement;
-  const elProgress = badge.querySelector('#ibhProgress') as HTMLElement;
-  const elHint = bar.querySelector('#ibhHint') as HTMLElement;
-  const elFeedback = bar.querySelector('#ibhFeedback') as HTMLElement;
-  const elBody = bar.querySelector('#ibhBody') as HTMLElement;
-  const elToggle = bar.querySelector('#ibhToggle') as HTMLElement;
-  const elHead = bar.querySelector('#ibhBarHead') as HTMLElement;
-
-  function replayFade(el: HTMLElement) {
-    el.classList.remove('ibh-fade');
-    void el.offsetWidth; // 重排以重新播放淡入動畫
-    el.classList.add('ibh-fade');
-  }
-
-  function currentHints() {
-    const d = engine.derive();
-    return d.hints;
-  }
-
-  function render() {
-    const d = engine.derive();
-    elObjective.textContent = manualObjective || d.objective;
-    elProgress.textContent =
-      d.boardDone
-        ? `已結案｜核對 ${d.claimsCount} / ${d.totalClaims}`
-        : `主張核對 ${d.claimsCount} / ${d.totalClaims}｜證物 ${d.evidenceCount} / ${d.totalEvidence}`;
-    const hints = currentHints();
-    if (hints.length) {
-      hintIndex = hintIndex % hints.length;
-      elHint.textContent = hints[hintIndex];
-      replayFade(elHint);
-    }
-  }
-
-  function nextHint() {
-    const hints = currentHints();
-    if (!hints.length) return;
-    hintIndex = (hintIndex + 1) % hints.length;
-    elHint.textContent = hints[hintIndex];
-    replayFade(elHint);
-  }
-
-  function startRotation() {
-    stopRotation();
-    rotateTimer = setInterval(nextHint, 9000);
-  }
-  function stopRotation() {
-    if (rotateTimer) clearInterval(rotateTimer);
-    rotateTimer = null;
-  }
-
-  function showFeedback(ok: boolean, msg?: string) {
-    const base = ok ? pick(FEEDBACK_OK) : pick(FEEDBACK_RETRY);
-    elFeedback.textContent = (ok ? '◆ 核對有據｜' : '◇ 再核對一次｜') + (msg || base);
-    elFeedback.className = 'ibh-feedback ibh-fade ' + (ok ? 'ibh-ok' : 'ibh-retry');
-    elFeedback.hidden = false;
-    replayFade(elFeedback);
-    if (feedbackTimer) clearTimeout(feedbackTimer);
-    feedbackTimer = setTimeout(() => {
-      elFeedback.hidden = true;
-    }, 7000);
-  }
-
-  // 事件監聽（只監聽，不修改線上行為）
-  function onSceneItem(e: CustomEvent) {
-    if (engine.apply('scene:item', e.detail)) {
-      manualObjective = null;
-      render();
-      startRotation();
-    }
-  }
-  function onSceneChange(e: CustomEvent) {
-    if (engine.apply('ib:scene-change', e.detail || {})) {
-      manualObjective = null;
-      render();
-    }
-  }
-  function onInterview(e: CustomEvent) {
-    engine.apply('ib:interview', e.detail || {}); // 相容保留
-  }
-  function onClaimAnswered(e: CustomEvent) {
-    if (engine.apply('ib:claim-answered', e.detail || {})) {
-      manualObjective = null;
-      render();
-      showFeedback(true, '');
-    }
-  }
-  function onVerdict(e: CustomEvent) {
-    // 舊事件相容：計入核對進度並給正面反饋
-    if (engine.apply('ib:verdict', e.detail || {})) {
-      manualObjective = null;
-      render();
-      showFeedback(true, '');
-    }
-  }
-  function onBoardDone(e: CustomEvent) {
-    if (engine.apply('ib:board-done', e.detail || {})) {
-      manualObjective = null;
-      render();
-    }
-  }
-  window.addEventListener('scene:item', onSceneItem);
-  window.addEventListener('ib:scene-change', onSceneChange);
-  window.addEventListener('ib:interview', onInterview);
-  window.addEventListener('ib:claim-answered', onClaimAnswered);
-  window.addEventListener('ib:verdict', onVerdict);
-  window.addEventListener('ib:board-done', onBoardDone);
-
-  // 收合／展開
-  function toggleBar() {
-    const collapsed = bar.classList.toggle('ibh-collapsed');
-    elToggle.textContent = collapsed ? '▸' : '▾';
-    elHead.setAttribute('aria-expanded', String(!collapsed));
-    elBody.hidden = collapsed;
-  }
-  elHead.addEventListener('click', toggleBar);
-  elHead.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      toggleBar();
-    }
-  });
-
-  // ---------- 公開 API（維持原有簽名） ----------
-  const api = {
-    // 手動設定目前目標（覆盖推導結果，下一次狀態變更時還原）
-    setObjective(text: string) {
-      manualObjective = text ? String(text) : null;
-      render();
-    },
-    // 直接顯示一句提示；opts = { duration, style: 'info'|'ok'|'warn', objective }
-    prompt(text: string, opts: Record<string, any> = {}) {
-      elHint.textContent = String(text || '');
-      elHint.className = 'ibh-hint ibh-fade' + (opts.style && opts.style !== 'info' ? ' ibh-' + opts.style : '');
-      replayFade(elHint);
-      if (opts.objective) {
-        manualObjective = String(opts.objective);
-        render();
-      }
-      if (opts.duration) {
-        setTimeout(() => {
-          const hints = currentHints();
-          if (hints.length) elHint.textContent = hints[hintIndex];
-        }, opts.duration);
-      }
-      startRotation();
-    },
-    // 鼓勵性反饋：正確＝「核對有據」風格；錯誤＝「再核對一次原文」風格，絕不直接給答案
-    feedback(ok: boolean, msg?: string) {
-      showFeedback(Boolean(ok), msg ? String(msg) : undefined);
-    },
-    // 隱藏提示列與徽章
-    clear() {
-      stopRotation();
-      badge.hidden = true;
-      bar.hidden = true;
-    },
-    // 清空狀態機並重新開始
-    reset() {
-      engine.reset();
-      manualObjective = null;
-      hintIndex = 0;
-      elFeedback.hidden = true;
-      badge.hidden = false;
-      bar.hidden = false;
-      render();
-      startRotation();
-    },
-  };
-  window.IBHints = api;
-
-  render();
-  startRotation();
-}
-
-if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-  initUI();
 }
