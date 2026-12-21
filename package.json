@@ -1,1 +1,21 @@
-{"name":"hallucination-bureau","private":true,"type":"module","scripts":{"start":"node server.mjs"},"dependencies":{"three":"0.187.0"}}
+{
+  "name": "hallucination-bureau",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "start": "vite build && node server/server.ts",
+    "serve": "node server/server.ts",
+    "test": "node --test tests/"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}
