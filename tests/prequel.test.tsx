@@ -80,7 +80,7 @@ test('normalizeTarget：{x, y} 座標 → point；DOM 元素 → element', () =>
   assert.equal(p.x, 120);
   assert.equal(p.y, 340);
   const fakeEl = { tagName: 'BUTTON', getBoundingClientRect: () => ({}) };
-  const e = normalizeTarget(fakeEl);
+  const e = normalizeTarget(fakeEl as any);
   assert.equal(e.kind, 'element');
   assert.equal(e.element, fakeEl);
 });

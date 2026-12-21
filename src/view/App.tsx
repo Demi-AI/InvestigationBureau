@@ -11,6 +11,10 @@ import InstructorFollowUp from '../features/llm/InstructorFollowUp.tsx';
 import RoundtablePanel from '../features/roundtable/RoundtablePanel.tsx';
 import ReportLabPanel from '../features/reportlab/ReportLabPanel.tsx';
 import FeedbackCard from '../features/casefeedback/FeedbackCard.tsx';
+import Prequel from '../features/prequel/Prequel.tsx';
+import GuideSystem from '../features/prequel/GuideSystem.tsx';
+import PaperFlow from '../features/paperflow/PaperFlow.tsx';
+import HistoryPanel, { recordSession } from '../features/history/HistoryPanel.tsx';
 
 const cases: any[] = [
   { title: '失真的報告', brief: '核對 AI 採購報告中的三項主張', dialogue: '先調查房間裡的物件。我們要確認 AI 報告中的每項主張。', sources: { report: { name: 'AI 生成的採購報告', type: '待查文件', text: '「使用學伴 AI 一學期，學生平均成績提升 40%。《校園數位學習白皮書》證實所有學生都更喜歡 AI 教學。試辦期間有 32 位學生完成使用後問卷。」' }, archive: { name: '校內試辦紀錄', type: '一手資料', text: '一班 35 位學生參與四週試辦，其中 32 位完成使用後問卷。問卷記錄使用意願與自評感受。未蒐集學期成績，也未設對照組。' }, catalog: { name: '正式出版資料清單', type: '索引資料', text: '截至本案整理日期，清單未收錄《校園數位學習白皮書》，報告所列作者及出版單位亦無法核實。此結果僅限本案的指定資料範圍。' } }, claims: [{ text: '使用學伴 AI 一學期，學生平均成績提升 40%。', answer: 'unsupported', evidence: 'archive', explain: '試辦只有四週，紀錄也沒有蒐集學期成績。' }, { text: '白皮書證實所有學生都更喜歡 AI 教學。', answer: 'unverified', evidence: 'catalog', explain: '本案出版清單無法核實這份白皮書。' }, { text: '有 32 位學生完成使用後問卷。', answer: 'supported', evidence: 'archive', explain: '試辦紀錄明確記載 32 位完成問卷。' }] },
@@ -32,6 +36,9 @@ export default function App() {
   const [, forceRender] = useState(0);
   const stateRef = useRef(state);
   stateRef.current = state;
+  // 前導畫面（第一次進入先看完 AI 幻覺教學才進遊戲）與論文核對模式
+  const [phase, setPhase] = useState<'prequel' | 'game'>(() => (localStorage.getItem('hbi-prequel-done') ? 'game' : 'prequel'));
+  const [paperMode, setPaperMode] = useState(false);
 
   const current = () => cases[stateRef.current.level];
   const save = (s: GameState) => localStorage.setItem('hbi-v3', JSON.stringify(s));
@@ -49,6 +56,16 @@ export default function App() {
     setState(s); save(s);
   }, []);
 
+  // 前導畫面看完 → 進入遊戲（記錄已看過，下次直接進遊戲）
+  useEffect(() => {
+    const onPrequelDone = () => {
+      localStorage.setItem('hbi-prequel-done', '1');
+      setPhase('game');
+    };
+    window.addEventListener('ib:prequel-done', onPrequelDone);
+    return () => window.removeEventListener('ib:prequel-done', onPrequelDone);
+  }, []);
+
   // 事件接線（與原 main.ts 完全相同的事件契約）
   useEffect(() => {
     const onItem = (e: Event) => {
@@ -61,11 +78,16 @@ export default function App() {
       update({ found, line, view: 'source', active: id });
     };
     const onBoardDone = (e: Event) => {
-      const per: any[] = ((e as CustomEvent).detail || {}).perClaim || [];
+      const detail: any = (e as CustomEvent).detail || {};
+      const per: any[] = detail.perClaim || [];
       const answers: Record<number, any> = {};
       per.forEach((p) => { const idx = parseInt(String(p.id || '').replace('c', ''), 10) - 1; if (idx >= 0) answers[idx] = { correct: !!p.correctType, evidence: '', verdict: '', reason: '' }; });
       const s = { ...stateRef.current, answers };
       save(s);
+      // 記錄到歷史紀錄區（案件模式）
+      try {
+        recordSession({ kind: 'case', caseIndex: stateRef.current.level, title: current().title, score: detail.total ?? 0, total: detail.max ?? 3, details: per });
+      } catch { /* 記錄失敗不影響主流程 */ }
       setTimeout(() => update({ answers, view: 'result' }), 500);
     };
     const onBoard = () => { if (stateRef.current.started) openView('evidence'); };
@@ -162,6 +184,8 @@ export default function App() {
       <div className="actions">
         <button onClick={() => openView('evidence')}>▤ 證物袋 <b id="evidenceCount">{s.found.length}</b></button>
         <button onClick={() => ((window as any).IBBoard ? (window as any).IBBoard.open() : openView('verdict'))}>◇ 推理與結案 <b id="verdictCount">{claimCount}</b></button>
+        <button onClick={() => setPaperMode(true)}>📄 論文核對</button>
+        <button onClick={() => (window as any).IBHistory?.open()}>🗀 歷史紀錄</button>
       </div>
       <div className="dialogue">
         <div className="portrait">林</div>
@@ -207,6 +231,18 @@ export default function App() {
       <RoundtablePanel />
       <ReportLabPanel />
       <FeedbackCard />
+      {/* 指引系統（手指指標＋小提醒窗）常駐；歷史紀錄區常駐（自帶開關） */}
+      <GuideSystem />
+      <HistoryPanel />
+      {/* 論文核對模式（上傳論文→黑板雙欄→證物袋→圖書館計分→圓桌追問） */}
+      {paperMode && (
+        <div className="ibpf-mode-wrap">
+          <PaperFlow />
+          <button className="ibpf-mode-close" onClick={() => setPaperMode(false)}>×</button>
+        </div>
+      )}
+      {/* 前導畫面：第一次進入先看 AI 幻覺教學 */}
+      {phase === 'prequel' && <Prequel onFinish={() => setPhase('game')} />}
     </div>
   );
 }

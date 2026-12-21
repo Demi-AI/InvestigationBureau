@@ -7,7 +7,7 @@
     "build": "tsc -b && vite build",
     "start": "vite build && tsx server/server.tsx",
     "serve": "tsx server/server.tsx",
-    "test": "tsx --test tests/"
+    "test": "tsx --test tests/*.test.tsx"
   },
   "dependencies": {
     "react": "^18.3.1",
