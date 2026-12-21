@@ -433,6 +433,7 @@
 .ibpf-mode-wrap > .ibpf-portrait-stage {
   width: min(300px, 26vw);
   flex: 0 0 auto;
+  order: -1; /* 鄭教官站在視窗左邊 */
 }
 .ibpf-portrait-stage::before {
   content: '';
