@@ -55,7 +55,22 @@ export default function BlackboardWindow({ sections, onFinish, onClose }: Props)
       const rate = wrongRateOf(next, sections);
       const grade = gradeOf(rate);
       const correctN = next.filter((r) => r.correct).length;
-      window.dispatchEvent(new CustomEvent(EVT_FLOW_GRADE, { detail: { grade, rate, total, correct: correctN } }));
+      // 逐段明細：記進歷史紀錄，別讓玩家只看到一個分數
+      const textOf = (s: any, id: string) => (s.evidence.options.find((o: any) => o.id === id)?.text) || '';
+      const items = sections.map((s: any, i: number) => {
+        const r = next.find((x) => x.sectionId === s.id);
+        const missed = r ? r.missed.map((id: string) => textOf(s, id)) : [];
+        const extra = r ? r.extra.map((id: string) => textOf(s, id)) : [];
+        const correctTexts = s.evidence.options.filter((o: any) => o.correct).map((o: any) => o.text);
+        return {
+          correct: !!r?.correct,
+          text: `第 ${i + 1} 段「${s.title}」（${s.hallucinationType}）`,
+          verdict: r?.correct ? '錯誤敘述全數勾出' : `漏選 ${missed.length} 項、誤選 ${extra.length} 項`,
+          evidence: `${missed.length || extra.length ? `漏選：${missed.join('；') || '無'}；誤選：${extra.join('；') || '無'}；` : ''}正確答案：${correctTexts.join('；')}`,
+          explain: s.evidence.explain,
+        };
+      });
+      window.dispatchEvent(new CustomEvent(EVT_FLOW_GRADE, { detail: { grade, rate, total, correct: correctN, items } }));
       onFinish(next);
     } else {
       setCursor((c) => Math.min(c + 1, total - 1));

@@ -48,7 +48,7 @@ export default function App() {
           score: correct,
           total,
           grade: d.grade,
-          details: [],
+          details: Array.isArray(d.items) ? d.items : [],
         });
       } catch {
         /* 記錄失敗不影響主流程 */
