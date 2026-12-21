@@ -17,8 +17,8 @@ export const VALID_NPCS: NpcId[] = ['student', 'teacher', 'archivist', 'instruct
 /** history 上限，與後端 slice(-40) 對齊。 */
 export const MAX_HISTORY = 40;
 
-/** 訪談 history 中的單則發言 */
-interface HistoryEntry {
+/** 訪談 history 中的單則發言（React 元件版亦共用此型別）。 */
+export interface HistoryEntry {
   npc: string;
   text: string;
 }
