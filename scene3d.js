@@ -18,12 +18,16 @@
  *                     同一證物收集後不再重複派發
  *   'ib:talk'         detail 為 { npc: 'instructor' | 'archivist' | 'student' | 'teacher' }
  *   'ib:board'        案件證據板（不帶 detail）
+ *   'ib:roundtable'   圓桌訪談（hub 房間的圓桌熱點，不帶 detail、可重複觸發）
+ *   'ib:reportlab'    AI 報告模擬 Lab（hub 房間的 CRT 終端機熱點，不帶 detail、可重複觸發）
  *   'ib:scene-change' detail 為 { scene: <sceneId> }
  *
  * 雙模式攝影機：
  *   （a）環繞模式（預設）：OrbitControls 繞房間中心環繞，限制角度與距離；
  *   （b）第一人稱模式：右上角按鈕切換，PointerLock＋WASD 漫遊（活動範圍
- *        限在房內），Esc 解除鎖定即自動回到環繞模式。
+ *        限在房內），Esc 解除鎖定即自動回到環繞模式。畫面中央顯示十字準星；
+ *        朝向某熱點（3 世界單位內、視角偏離不超過 30 度）時顯示「按 E」提示，
+ *        按 E 與點擊走同一條 activate 路徑。
  *
  * 效能與降級：renderer.setAnimationLoop 迴圈、pixelRatio 上限 1.7、
  * ResizeObserver 自適應；無 WebGL 或 three 載入失敗時，自動降級為
@@ -76,6 +80,8 @@ export const IB_SCENES3D = Object.freeze([
       { id: 'report', label: 'AI 採購報告', kind: 'paper', pos: [-0.9, 1.12, 0.5], pctX: 57, pctY: 80, event: 'scene:item', detail: 'report', collect: true },
       { id: 'board', label: '案件證據板', kind: 'board', pos: [1.2, 2.6, -4.78], pctX: 76, pctY: 40, event: 'ib:board', detail: null, collect: false },
       { id: 'npc-instructor', label: '林教官', kind: 'standee', npc: 'instructor', pos: [-3.2, 1.0, -1.2], pctX: 27, pctY: 42, event: 'ib:talk', detail: { npc: 'instructor' }, collect: false },
+      { id: 'roundtable', label: '圓桌訪談', kind: 'marker', pos: [0, 0.78, 2.8], pctX: 44, pctY: 88, event: 'ib:roundtable', detail: null, collect: false },
+      { id: 'reportlab', label: 'AI 報告模擬 Lab', kind: 'marker', pos: [0.93, 1.39, 0.44], pctX: 64, pctY: 70, event: 'ib:reportlab', detail: null, collect: false },
     ]),
   },
   {
@@ -150,8 +156,29 @@ export function activateHotspot(spot, gate) {
     }
     return { type: 'scene:item', detail: spot.detail };
   }
-  // ib:talk 可重複觸發；ib:board 不帶 detail。
+  // ib:talk／ib:board／ib:roundtable／ib:reportlab 皆可重複觸發；後三者不帶 detail。
   return { type: spot.event, detail: spot.detail == null ? undefined : spot.detail };
+}
+
+/**
+ * 第一人稱瞄準判斷（純函數，可供測試）：熱點是否在互動範圍內且對準視線。
+ * camPos／camDir／targetPos 皆為 [x, y, z] 陣列；camDir 視為已正規化的
+ * 攝影機前方向量。maxDist 為最大距離（預設 3 世界單位）；cosLimit 為視線
+ * 與熱點方向夾角的餘弦下限（預設 30 度）。貼在熱點上（距離趨近 0）視為對準。
+ */
+export function isAimedAt(camPos, camDir, targetPos, opts = {}) {
+  const valid = (v) => Array.isArray(v) && v.length === 3 && v.every((n) => Number.isFinite(n));
+  if (!valid(camPos) || !valid(camDir) || !valid(targetPos)) return false;
+  const maxDist = Number.isFinite(opts.maxDist) ? opts.maxDist : 3;
+  const cosLimit = Number.isFinite(opts.cosLimit) ? opts.cosLimit : Math.cos((30 * Math.PI) / 180);
+  const dx = targetPos[0] - camPos[0];
+  const dy = targetPos[1] - camPos[1];
+  const dz = targetPos[2] - camPos[2];
+  const dist = Math.hypot(dx, dy, dz);
+  if (dist > maxDist) return false;
+  if (dist < 1e-4) return true;
+  const dot = (dx * camDir[0] + dy * camDir[1] + dz * camDir[2]) / dist;
+  return dot >= cosLimit;
 }
 
 /** 建立引擎實例（mount 前不接觸 DOM／three，便於測試）。 */
@@ -172,6 +199,7 @@ export function createScene3D() {
   let hintEl = null;
   let modeBtn = null;
   let crosshairEl = null;
+  let epromptEl = null; // 第一人稱「按 E」提示（準星下方）
   let currentId = null;
   let busy = false;
   let ready = false; // three 場景已建好
@@ -547,6 +575,7 @@ export function createScene3D() {
     screen.position.set(0, 0.38, 0.365);
     g.add(screen);
     box(0.72, 0.06, 0.5, mat(0x16262c), 0, 0.02, 0.1, 0, g); // 底座
+    g.userData.screen = screen; // 供熱點系統把螢幕登記為互動目標
     return g;
   }
 
@@ -665,7 +694,51 @@ export function createScene3D() {
     }
     registerHotspot(paper, spotOf('report'));
 
-    addCRT(1.05, 1.01, 0.1, -0.35);
+    // 局長桌上的 CRT：同時是『AI 報告模擬 Lab』熱點（點螢幕開 Lab 面板）。
+    const crt = addCRT(1.05, 1.01, 0.1, -0.35);
+    const labSpot = spotOf('reportlab');
+    if (crt.userData.screen) registerHotspot(crt.userData.screen, labSpot);
+    const labSign = makeSign(labSpot.label, 1.6, 0.3);
+    labSign.position.set(1.05, 2.05, 0.1);
+    labSign.rotation.y = -0.35;
+    roomGroup.add(labSign);
+
+    // 『圓桌訪談』：地毯前方的簡化圓桌（CylinderGeometry）＋發光標記＋吊牌。
+    const rtSpot = spotOf('roundtable');
+    const rt = new THREE.Group();
+    rt.position.set(0, 0, 2.8);
+    roomGroup.add(rt);
+    const rtTop = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.85, 0.85, 0.09, 28),
+      mat(0x8a6045, 0.8, { emissive: new THREE.Color(0xc9a959), emissiveIntensity: 0.14 }),
+    );
+    rtTop.position.y = 0.74;
+    rtTop.castShadow = true;
+    rtTop.receiveShadow = true;
+    rt.add(rtTop);
+    const rtLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.22, 0.7, 12), mat(0x16262c, 0.8));
+    rtLeg.position.y = 0.36;
+    rtLeg.castShadow = true;
+    rt.add(rtLeg);
+    // 三張小圓凳環繞圓桌。
+    for (let i = 0; i < 3; i += 1) {
+      const a = (i / 3) * Math.PI * 2 + 0.6;
+      const sx = Math.cos(a) * 1.3;
+      const sz = Math.sin(a) * 1.3;
+      box(0.4, 0.09, 0.4, mat(0x74513a, 0.9), sx, 0.47, sz, 0, rt);
+      box(0.1, 0.45, 0.1, mat(0x16262c, 0.8), sx, 0.23, sz, 0, rt);
+    }
+    // 桌面上方的懸浮金色發光標記（OctahedronGeometry），提示此處可互動。
+    const rtMarker = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.13),
+      mat(0xc9a959, 0.4, { emissive: new THREE.Color(0xc9a959), emissiveIntensity: 0.6 }),
+    );
+    rtMarker.position.y = 1.32;
+    rt.add(rtMarker);
+    const rtSign = makeSign(rtSpot.label, 1.3, 0.3);
+    rtSign.position.set(0, 1.72, 0);
+    rt.add(rtSign);
+    registerHotspot(rtTop, rtSpot);
 
     // 『案件證據板』：後牆軟木板＋圖釘紙條＋吊牌。
     const boardSpot = spotOf('board');
@@ -836,9 +909,10 @@ export function createScene3D() {
     camera.position.set(0, ROOM_3D.eyeHeight, 3.6);
     modeBtn.textContent = '返回環繞模式';
     modeBtn.classList.add('is-fp');
-    hintEl.textContent = 'W A S D 移動．滑鼠環視．點擊物件調查．Esc 退出';
+    hintEl.textContent = 'W A S D 移動．滑鼠環視．面向物件按 E 調查．Esc 退出';
     hintEl.classList.add('is-fp');
     crosshairEl.hidden = false;
+    if (epromptEl) epromptEl.hidden = true;
     const canvas = renderer.domElement;
     if (canvas.requestPointerLock) {
       const p = canvas.requestPointerLock();
@@ -861,6 +935,7 @@ export function createScene3D() {
     hintEl.textContent = '拖曳環繞．滾輪縮放．點擊物件調查';
     hintEl.classList.remove('is-fp');
     crosshairEl.hidden = true;
+    if (epromptEl) epromptEl.hidden = true;
     hideTooltip();
   }
 
@@ -938,6 +1013,39 @@ export function createScene3D() {
     return hits.length ? hits[0].object : null;
   }
 
+  /** 是否有任何功能面板開著（圓桌訪談／報告 Lab／證據板／主視窗）。 */
+  function anyPanelOpen() {
+    const providers = [globalThis.IBRoundtable, globalThis.IBReportLab, globalThis.IBBoard];
+    if (providers.some((p) => p && typeof p.isOpen === 'function' && p.isOpen())) return true;
+    const overlay = globalThis.document && globalThis.document.getElementById('overlay');
+    return Boolean(overlay && !overlay.hidden);
+  }
+
+  /**
+   * 第一人稱瞄準目標：以幾何判斷（isAimedAt）挑出視線前方 3 世界單位內
+   * 最近的可互動熱點，供準星提示與 E 鍵觸發使用。
+   */
+  function findAimTarget() {
+    if (!ready || !hotMeshes.length) return null;
+    const camPos = [camera.position.x, camera.position.y, camera.position.z];
+    const dir = new THREE.Vector3();
+    camera.getWorldDirection(dir);
+    const camDir = [dir.x, dir.y, dir.z];
+    const p = new THREE.Vector3();
+    let best = null;
+    let bestDist = Infinity;
+    for (const mesh of hotMeshes) {
+      mesh.getWorldPosition(p);
+      if (!isAimedAt(camPos, camDir, [p.x, p.y, p.z])) continue;
+      const d = p.distanceTo(camera.position);
+      if (d < bestDist) {
+        bestDist = d;
+        best = mesh;
+      }
+    }
+    return best;
+  }
+
   function activateMesh(mesh) {
     const spot = mesh.userData.hotspot;
     activate(spot, () => {
@@ -978,10 +1086,19 @@ export function createScene3D() {
       if (!locked && fpWanted) exitFP();
     });
 
-    // 第一人稱鍵盤：WASD 與方向鍵。
+    // 第一人稱鍵盤：WASD 與方向鍵移動；E 鍵觸發瞄準中的熱點（與點擊同一路徑）。
     globalThis.document.addEventListener('keydown', (ev) => {
       if (!fpWanted) return;
       const k = ev.key.toLowerCase();
+      if (k === 'e') {
+        if (anyPanelOpen()) return; // 面板開著時不觸發
+        const mesh = findAimTarget();
+        if (mesh) {
+          ev.preventDefault();
+          activateMesh(mesh);
+        }
+        return;
+      }
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         keys[k] = true;
         ev.preventDefault();
@@ -1023,8 +1140,9 @@ export function createScene3D() {
       controls.update();
     }
 
-    // Hover：環繞模式跟游標、第一人稱用十字準星；emissive 提亮＋tooltip。
-    const hit = fpWanted ? pickHotspot(true) : pickHotspot(false);
+    // Hover：環繞模式跟游標 raycast、第一人稱用幾何瞄準（準星）；emissive 提亮。
+    const panelOpen = fpWanted && anyPanelOpen();
+    const hit = fpWanted ? (panelOpen ? null : findAimTarget()) : pickHotspot(false);
     if (hit !== hoverMesh) {
       if (hoverMesh) setEmissive(hoverMesh, hoverMesh.userData.baseEmissiveIntensity);
       hoverMesh = hit;
@@ -1035,20 +1153,30 @@ export function createScene3D() {
         }
         setEmissive(hoverMesh, base + 0.65);
       }
-      if (renderer.domElement) {
+      if (renderer.domElement && !fpWanted) {
         renderer.domElement.style.cursor = hoverMesh ? 'pointer' : 'grab';
       }
     }
-    if (hoverMesh) {
-      const spot = hoverMesh.userData.hotspot;
-      if (fpWanted) {
-        const rect = stageEl.getBoundingClientRect();
-        showTooltip(spotLabel(spot), rect.left + rect.width / 2, rect.top + rect.height / 2);
+
+    // 提示層：第一人稱顯示準星＋「按 E」提示；環繞模式顯示跟隨游標的 tooltip。
+    if (fpWanted) {
+      hideTooltip();
+      crosshairEl.hidden = panelOpen;
+      const spot = hoverMesh && !panelOpen ? hoverMesh.userData.hotspot : null;
+      if (spot) {
+        epromptEl.textContent = `按 E 鍵　${spotLabel(spot)}`;
+        epromptEl.hidden = false;
       } else {
-        showTooltip(spotLabel(spot), pointerClient.x, pointerClient.y);
+        epromptEl.hidden = true;
       }
     } else {
-      hideTooltip();
+      if (hoverMesh) {
+        const spot = hoverMesh.userData.hotspot;
+        const done = spot.collect && gate.has(spot.id);
+        showTooltip(done ? spotLabel(spot) : `${spotLabel(spot)}　·　點擊查看`, pointerClient.x, pointerClient.y);
+      } else {
+        hideTooltip();
+      }
     }
 
     renderer.render(sceneRoot, camera);
@@ -1132,14 +1260,18 @@ export function createScene3D() {
       if (fpWanted) exitFP();
       else enterFP();
     });
-    crosshairEl = makeEl('div', 'ib3d-crosshair', '＋');
+    // 十字準星與「按 E」提示：純 CSS 繪製（樣式見 scene3d.css）。
+    crosshairEl = makeEl('div', 'ib3d-crosshair');
     crosshairEl.hidden = true;
+    epromptEl = makeEl('div', 'ib3d-eprompt');
+    epromptEl.hidden = true;
     stageEl.appendChild(fadeEl);
     stageEl.appendChild(vignette);
     stageEl.appendChild(tooltipEl);
     stageEl.appendChild(hintEl);
     stageEl.appendChild(modeBtn);
     stageEl.appendChild(crosshairEl);
+    stageEl.appendChild(epromptEl);
     rootEl.appendChild(stageEl);
 
     if (typeof host.replaceChildren === 'function') {

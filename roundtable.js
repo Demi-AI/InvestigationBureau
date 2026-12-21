@@ -4,6 +4,7 @@
 // API 契約：POST /api/interview-round，body {question, level, history:[{npc,text}]}，
 // 回 {question, replies:[{npc,name,role,avatar,text,source}]}。
 // 自建 DOM，class 前綴 ibrt-；暴露 window.IBRoundtable = { open(), close(), isOpen() }。
+// 開啟入口已場景化：監聽 window 事件 'ib:roundtable'（由 3D 場景的圓桌熱點派發）→ open()。
 // 純邏輯段落可在 node 測試（無 DOM 環境時自動跳過 UI 組裝）。
 
 // ---------- 純資料與邏輯（可在 node 測試） ----------
@@ -118,15 +119,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     return n;
   }
 
-  let ui = null; // { overlay, thread, chips, input, sendBtn, clearBtn, caseEl, fab }
+  let ui = null; // { overlay, thread, chips, input, sendBtn, clearBtn, caseEl }
 
   function ensureUI() {
     if (ui) return ui;
-    const fab = el('button', 'ibrt-fab');
-    fab.type = 'button';
-    fab.textContent = '圓桌訪談';
-    fab.setAttribute('aria-label', '開啟四人圓桌訪談');
-
     const overlay = el('div', 'ibrt-overlay');
     overlay.hidden = true;
     overlay.innerHTML = `
@@ -149,10 +145,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         </footer>
       </section>`;
     document.body.appendChild(overlay);
-    document.body.appendChild(fab);
 
     ui = {
-      fab,
       overlay,
       caseEl: overlay.querySelector('.ibrt-case'),
       chips: overlay.querySelector('.ibrt-chips'),
@@ -162,7 +156,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       clearBtn: overlay.querySelector('.ibrt-clear'),
     };
 
-    fab.addEventListener('click', () => open());
     overlay.addEventListener('click', (e) => {
       if (e.target.closest('[data-ibrt-close]')) close();
     });
@@ -289,14 +282,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     renderCase();
     if (!u.thread.children.length) clearThread();
     u.overlay.hidden = false;
-    u.fab.hidden = true;
     u.input.focus();
   }
 
   function close() {
     if (!ui) return;
     ui.overlay.hidden = true;
-    ui.fab.hidden = false;
   }
 
   function isOpen() {
@@ -305,4 +296,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
   ensureUI();
   window.IBRoundtable = { open, close, isOpen };
+  // 場景化入口：3D 場景的圓桌熱點（或第一人稱按 E）派發 'ib:roundtable' 即開啟面板。
+  window.addEventListener('ib:roundtable', () => open());
 }

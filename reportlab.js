@@ -11,6 +11,7 @@
 // 上次結果暫存於模組層變數（重開面板還在），不寫 localStorage。
 //
 // 對外：window.IBReportLab = { open(), close(), isOpen() }
+// 開啟入口已場景化：監聽 window 事件 'ib:reportlab'（由 3D 場景的 CRT 終端機熱點派發）→ open()。
 // 純邏輯（示範主題、輸入正規化、請求組裝、徽章對應、生成函式）皆 export，供 node 測試。
 
 // ---------- 純邏輯（無 DOM，可測） ----------
@@ -111,17 +112,10 @@ function currentLevel() {
 
 export function createReportLab() {
   let root = null;
-  let fab = null;
 
   function buildDom() {
     if (root) return;
     ensureStyles();
-
-    fab = document.createElement('button');
-    fab.type = 'button';
-    fab.className = 'ibrl-fab';
-    fab.textContent = 'AI 報告模擬 Lab';
-    fab.addEventListener('click', () => open());
 
     root = document.createElement('div');
     root.className = 'ibrl-root';
@@ -275,7 +269,7 @@ export function createReportLab() {
       if (e.key === 'Enter') generateBtn.click();
     });
 
-    document.body.append(fab, root);
+    document.body.append(root);
   }
 
   function open() {
@@ -292,7 +286,6 @@ export function createReportLab() {
   function close() {
     if (!root) return;
     root.hidden = true;
-    if (fab) fab.focus();
   }
 
   function isOpen() {
@@ -308,5 +301,8 @@ export function createReportLab() {
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-  window.IBReportLab = createReportLab();
+  const lab = createReportLab();
+  window.IBReportLab = lab;
+  // 場景化入口：3D 場景的 CRT 終端機熱點（或第一人稱按 E）派發 'ib:reportlab' 即開啟面板。
+  window.addEventListener('ib:reportlab', () => lab.open());
 }
