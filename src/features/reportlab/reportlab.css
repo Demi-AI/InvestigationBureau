@@ -1,0 +1,276 @@
+/* reportlab.css — AI 報告模擬 Lab 面板樣式
+   視覺跟隨 board.css／style.css 的語言：深青綠＋暖木＋紙質感。
+   層級：懸浮入口 z-index 8（與 hints 同層）；面板 30（低於證據板／對話框的 40，不互相遮蓋）。 */
+
+/* --- 懸浮入口按鈕（右下角，與 roundtable 按鈕錯開） --- */
+
+.ibrl-fab {
+  position: fixed;
+  right: 16px;
+  bottom: 20px;
+  z-index: 8;
+  border: 1px solid #9caa9f88;
+  background: #102a33e6;
+  color: #e9c98b;
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 1px;
+  padding: 10px 14px;
+  box-shadow: 0 8px 24px #06131b99;
+}
+
+.ibrl-fab:hover {
+  background: #244652;
+}
+
+/* --- 面板 --- */
+
+.ibrl-root {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+}
+
+.ibrl-root[hidden] {
+  display: none;
+}
+
+.ibrl-shade {
+  position: absolute;
+  inset: 0;
+  background: #041218b9;
+  backdrop-filter: blur(3px);
+}
+
+.ibrl-window {
+  position: relative;
+  width: min(680px, 94vw);
+  max-height: 86dvh;
+  display: flex;
+  flex-direction: column;
+  background: #f0ecdf;
+  color: #23363b;
+  border: 1px solid #d9bb85;
+  box-shadow: 0 24px 80px #0009;
+}
+
+.ibrl-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+  padding: 21px 26px 17px;
+  border-bottom: 1px solid #d5d2c7;
+}
+
+.ibrl-kicker {
+  display: block;
+  color: #ac7c42;
+  font-weight: 900;
+  letter-spacing: 3px;
+  font-size: 10px;
+}
+
+.ibrl-top h2 {
+  margin: 5px 0 0;
+  font-size: 22px;
+}
+
+.ibrl-close {
+  border: 0;
+  background: transparent;
+  font-size: 30px;
+  line-height: 1;
+  color: #41575d;
+}
+
+.ibrl-body {
+  overflow: auto;
+  padding: 20px 26px 26px;
+}
+
+.ibrl-lead {
+  font-size: 13px;
+  color: #617278;
+  line-height: 1.8;
+  margin: 0 0 14px;
+}
+
+/* --- 輸入區 --- */
+
+.ibrl-field {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  margin: 0 0 6px;
+  color: #41575d;
+}
+
+.ibrl-topic {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid #bfc5be;
+  background: #fffdfa;
+  color: #25383d;
+  font-size: 14px;
+}
+
+.ibrl-topic:focus {
+  outline: 2px solid #66918b;
+  outline-offset: 1px;
+}
+
+.ibrl-demo-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+
+.ibrl-demo-btn {
+  border: 1px solid #d2cbbd;
+  background: #fbf3e6;
+  color: #7a5a33;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 7px 11px;
+}
+
+.ibrl-demo-btn:hover {
+  border-color: #ac7d45;
+  background: #f6e3b4;
+}
+
+.ibrl-generate {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: #294b53;
+  color: #fff;
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 2px;
+  padding: 12px 18px;
+  margin-top: 12px;
+}
+
+.ibrl-generate:hover {
+  background: #3e6b6e;
+}
+
+.ibrl-generate:disabled {
+  background: #7e928f;
+  cursor: wait;
+}
+
+/* --- 狀態列 --- */
+
+.ibrl-status {
+  font-size: 12px;
+  line-height: 1.7;
+  padding: 10px 12px;
+  margin: 12px 0 0;
+  border-left: 4px solid #66918b;
+  background: #e8efe6;
+  color: #33494e;
+}
+
+.ibrl-status-error {
+  border-left-color: #ab7943;
+  background: #f3e4cd;
+  color: #7a4a25;
+}
+
+/* --- 結果區（紙卡＋等寬段落感） --- */
+
+.ibrl-result {
+  margin-top: 14px;
+}
+
+.ibrl-result-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.ibrl-result-topic {
+  font-size: 13px;
+  color: #41575d;
+}
+
+.ibrl-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  padding: 4px 9px;
+  color: #fff;
+  white-space: nowrap;
+}
+
+/* 模型回覆：青綠 */
+.ibrl-badge-model {
+  background: #3f6f63;
+}
+
+/* 備援：暖色 */
+.ibrl-badge-fallback {
+  background: #ac7c42;
+}
+
+.ibrl-report-text {
+  background: #fffdfa;
+  border: 1px solid #d2cbbd;
+  border-left: 4px solid #bc8d52;
+  padding: 16px 18px;
+  font-family: 'Noto Sans Mono CJK TC', 'Sarasa Mono TC', ui-monospace, 'Courier New', monospace;
+  font-size: 13px;
+  line-height: 2.1;
+  letter-spacing: 0.5px;
+  color: #33494e;
+  white-space: pre-wrap;
+}
+
+.ibrl-disclaimer {
+  font-size: 12px;
+  line-height: 1.8;
+  color: #8a6a3d;
+  background: #f6ecd9;
+  border-left: 4px solid #ac7c42;
+  padding: 10px 12px;
+  margin: 12px 0;
+}
+
+.ibrl-to-board {
+  display: block;
+  width: 100%;
+  border: 1px solid #294b53;
+  background: transparent;
+  color: #294b53;
+  font-weight: 800;
+  font-size: 13px;
+  padding: 11px 16px;
+}
+
+.ibrl-to-board:hover {
+  background: #294b53;
+  color: #f4eee2;
+}
+
+@media (max-width: 650px) {
+  .ibrl-fab {
+    right: 10px;
+    bottom: 14px;
+    font-size: 11px;
+    padding: 8px 11px;
+  }
+  .ibrl-top {
+    padding: 16px;
+  }
+  .ibrl-body {
+    padding: 15px 16px 20px;
+  }
+}

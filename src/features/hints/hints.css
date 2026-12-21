@@ -1,0 +1,140 @@
+/* hints.css — 情境式提示系統樣式
+   配色沿用主視覺：深青綠底 ＋ 暖木色點綴。
+   層級：z-index 8，低於 .overlay（10）與 .intro（15），不遮任何面板與關鍵按鈕。 */
+
+/* ---------- 頂部目標徽章 ---------- */
+#ibh-badge {
+  position: fixed;
+  top: 82px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  pointer-events: none;
+  background: #0c242be6;
+  border: 1px solid #9caa9f55;
+  border-top: 3px solid #dcbb7b;
+  padding: 8px 18px 9px;
+  text-align: center;
+  min-width: 200px;
+  max-width: min(420px, 60vw);
+  box-shadow: 0 8px 24px #06131b99;
+  animation: ibh-drop 0.5s ease both;
+}
+.ibh-badge-label {
+  color: #dcbf8c;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 3px;
+}
+.ibh-badge-objective {
+  color: #f4eee2;
+  font-size: 14px;
+  font-weight: 800;
+  margin: 3px 0 2px;
+  line-height: 1.4;
+}
+.ibh-badge-progress {
+  color: #a7c0bc;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+@keyframes ibh-drop {
+  from { opacity: 0; transform: translate(-50%, -12px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* ---------- 底部提示列 ---------- */
+#ibh-bar {
+  position: fixed;
+  bottom: 14px;
+  left: 3vw;
+  z-index: 8;
+  width: min(370px, 44vw);
+  background: #0b232bf2;
+  border: 1px solid #cda976;
+  box-shadow: 0 12px 32px #06131bcc;
+  animation: ibh-rise 0.55s ease both;
+}
+@keyframes ibh-rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.ibh-bar-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 13px;
+  cursor: pointer;
+  user-select: none;
+  border-bottom: 1px solid #cda97633;
+}
+.ibh-bar-head:focus-visible {
+  outline: 2px solid #e9c98b;
+  outline-offset: -2px;
+}
+.ibh-icon { font-size: 14px; }
+.ibh-title {
+  flex: 1;
+  color: #e9c98b;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 2px;
+}
+.ibh-toggle {
+  color: #a7c0bc;
+  font-size: 12px;
+  transition: transform 0.25s ease;
+}
+.ibh-collapsed .ibh-toggle { transform: rotate(-90deg); }
+.ibh-bar-body {
+  padding: 11px 14px 13px;
+}
+.ibh-hint {
+  margin: 0;
+  color: #f4eee2;
+  font-size: 13px;
+  line-height: 1.75;
+}
+.ibh-hint.ibh-ok { color: #bfe3d2; }
+.ibh-hint.ibh-warn { color: #f0d9a8; }
+.ibh-fade {
+  animation: ibh-fadein 0.6s ease both;
+}
+@keyframes ibh-fadein {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- 反饋行（鼓勵式，不給答案） ---------- */
+.ibh-feedback {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.ibh-feedback.ibh-ok {
+  background: #12383280;
+  border-left: 3px solid #66918b;
+  color: #cfe8d8;
+}
+.ibh-feedback.ibh-retry {
+  background: #3a2f1a80;
+  border-left: 3px solid #dbc08b;
+  color: #f0dcae;
+}
+
+/* ---------- 窄螢幕 ---------- */
+@media (max-width: 650px) {
+  #ibh-badge {
+    top: 68px;
+    min-width: 0;
+    max-width: 72vw;
+    padding: 6px 12px 7px;
+  }
+  .ibh-badge-objective { font-size: 12px; }
+  #ibh-bar {
+    left: 12px;
+    bottom: 96px; /* 避開底部對話框 */
+    width: min(300px, calc(100vw - 24px));
+  }
+}

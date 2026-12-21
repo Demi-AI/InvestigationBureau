@@ -1,8 +1,11 @@
-// tests/roundtable.test.mjs — 四人圓桌訪談面板（純邏輯，無 DOM）
+// Node 測試環境：先把 *.css 解析鉤子掛上（必須在被測模組之前）
+import './css-hook.ts';
+// tests/roundtable.test.ts — 四人圓桌訪談面板（純邏輯，無 DOM）
 // 涵蓋：示範問題資料／來源徽章對應／history 維護／請求 body 組裝／requestRound（stub fetch）
-// 執行：node tests/roundtable.test.mjs
+// 執行：node --test tests/roundtable.test.ts
 import assert from 'node:assert/strict';
-import {
+// 被測模組用動態 import：確保 css-hook 的解析鉤子先註冊（處理 *.css）
+const {
   VALID_NPCS,
   MAX_HISTORY,
   DEMO_QUESTIONS,
@@ -12,7 +15,7 @@ import {
   appendHistory,
   buildRequestBody,
   requestRound,
-} from '../roundtable.js';
+} = await import('../src/features/roundtable/roundtable.ts');
 
 let passed = 0;
 async function test(name, fn) {
@@ -102,7 +105,7 @@ await test('appendHistory 把一輪四位角色發言併入並維持 40 筆上�
   const out = appendHistory([], replies);
   assert.equal(out.length, 4);
   assert.deepEqual(out.map((h) => h.npc), ['student', 'teacher', 'archivist', 'instructor']);
-  // 非法回复被丟棄
+  // 非法回覆被丟棄
   const out2 = appendHistory(out, [null, { npc: 'ghost', text: '不認識的人' }, { npc: 'student', text: '' }]);
   assert.equal(out2.length, 4);
   // 併入後仍不超過上限
