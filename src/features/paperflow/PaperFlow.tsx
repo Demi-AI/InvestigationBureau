@@ -155,10 +155,11 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
         }
       } else if (step === 'interview') {
         if (sceneId !== 'hub') {
-          g.pointAt('.ib3d-tab[data-scene="hub"]', { hint: '請點上方「調查局本部」頁簽，回到調查室', placement: 'bottom', pulse: true, id: 'tab-hub' });
+          // 手指失敗時退文字提示，引導不中斷
+          if (!g.pointAt('.ib3d-tab[data-scene="hub"]', { hint: '請點上方「調查局本部」頁簽，回到調查室', placement: 'bottom', pulse: true, id: 'tab-hub' })) g.hint('請點上方「調查局本部」頁簽，回到調查室');
         } else if (!atRound) {
           const p = spotPt('roundtable');
-          if (p) g.pointAt(p, { hint: '請點圓桌——教官、指導教授與檔案管理員想追問你判讀錯的段落', placement: 'bottom', pulse: true, id: 'roundtable' });
+          if (p) { if (!g.pointAt(p, { hint: '請點圓桌——教官、指導教授與檔案管理員想追問你判讀錯的段落', placement: 'bottom', pulse: true, id: 'roundtable' })) g.hint('請點圓桌，開始追問訪談'); }
           else g.hint('請回到調查室圓桌，開始追問訪談。');
         }
       } else if (step === 'done') {
