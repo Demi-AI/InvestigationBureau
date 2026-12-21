@@ -1,0 +1,232 @@
+// PaperFlow.tsx — 論文核對主流程狀態機元件（幻覺調查局）。
+// 步驟：upload → classroom → blackboard → library → interview → done。
+// 每一步的情境提示文案由本元件管理（FLOW_HINTS／FLOW_SUBHINTS，不依賴 HintsBar）。
+// 事件：上传完成派發 'ib:paper-uploaded'；黑板與結算事件由 BlackboardWindow 派發；
+//       'ib:interview-wrong' 由 WrongInterview 派發。整合階段由主代理在 App.tsx 掛載本元件。
+// class 前綴 ibpf-；樣式見 paperflow.css。
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import BlackboardWindow from './BlackboardWindow.tsx';
+import ResultWindow from './ResultWindow.tsx';
+import WrongInterview from './WrongInterview.tsx';
+import {
+  EVT_UPLOADED,
+  FLOW_HINTS,
+  FLOW_SUBHINTS,
+  extractPdfText,
+  nextStep,
+  requestPaperUpload,
+} from './flow.ts';
+import type { CheckResult, FlowStep, PaperFlowData } from './flow.ts';
+import './paperflow.css';
+
+/** 上傳步驟的忙碌文案 */
+const UPLOAD_BUSY = '三間實驗室同時動工：分段、植入比對基準、打包證物袋……';
+
+/** 依檔名判斷是否為可讀文字檔 */
+function isTextFile(name: string): boolean {
+  return /\.(txt|md)$/i.test(name);
+}
+
+/** PaperFlow：論文核對主流程（default export，整合阶段由 App.tsx 接線）。 */
+export default function PaperFlow() {
+  const [step, setStep] = useState<FlowStep>('upload');
+  const [data, setData] = useState<PaperFlowData | null>(null);
+  const [results, setResults] = useState<CheckResult[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  // classroom／library：玩家是否已「走到定點」（监听场景事件或按按钮模擬）
+  const [atBoard, setAtBoard] = useState(false);
+  const [atComputer, setAtComputer] = useState(false);
+  // 視窗開關
+  const [showBoard, setShowBoard] = useState(false);
+  const [showResult, setShowResult] = useState(false);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
+  // 监听 'ib:scene-change'（3D 場景引擎派發，detail {scene}）：
+  // 到 classroom 視為抵達教室；到 archive（圖書館）視為抵達圖書館。
+  useEffect(() => {
+    const onScene = (e: Event) => {
+      const scene = String((e as CustomEvent).detail?.scene || '');
+      if (scene === 'classroom' || scene === 'school') setAtBoard(true);
+      if (scene === 'archive') setAtComputer(true);
+    };
+    window.addEventListener('ib:scene-change', onScene);
+    return () => window.removeEventListener('ib:scene-change', onScene);
+  }, []);
+
+  /** 讀檔 → 呼叫三段管線 → 派發 'ib:paper-uploaded' → 进入 classroom。 */
+  const handleFile = useCallback(async (file: File) => {
+    setError('');
+    setBusy(true);
+    try {
+      let text = '';
+      if (isTextFile(file.name)) {
+        text = await file.text();
+      } else if (/\.pdf$/i.test(file.name)) {
+        // PDF：嘗試簡單文字抽取；抽不到就請玩家轉存 txt
+        const raw = await file.text();
+        text = extractPdfText(raw);
+        if (!text) {
+          setError('這份 PDF 抽不出文字（可能是掃描檔）。請改傳 .txt 或 .md 檔。');
+          return;
+        }
+      } else {
+        setError('只支援 .txt／.md／.pdf 三种檔案。');
+        return;
+      }
+      if (!text.trim()) {
+        setError('檔案內容是空的，換一篇論文試試。');
+        return;
+      }
+      const flow = await requestPaperUpload(text);
+      if (!flow.sections.length) {
+        setError('論文沒有分段——確認內容後再上傳。');
+        return;
+      }
+      setData(flow);
+      window.dispatchEvent(
+        new CustomEvent(EVT_UPLOADED, { detail: { title: flow.title, lang: flow.lang, count: flow.sections.length } }),
+      );
+      setStep('classroom');
+    } catch (e: any) {
+      setError(String((e && e.message) || '論文處理失敗，稍後再試。'));
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  /** 黑板全部核完：累计结果、推进到 library。 */
+  const finishBoard = useCallback((r: CheckResult[]) => {
+    setResults(r);
+    setStep((s) => (s === 'blackboard' ? nextStep('blackboard')! : 'library'));
+  }, []);
+
+  const hint = FLOW_HINTS[step];
+
+  return (
+    <div className="ibpf-root" data-step={step}>
+      {/* 情境提示条（調查員口吻，内部文案，不依赖 HintsBar） */}
+      <aside className="ibpf-hint" role="status" aria-live="polite">
+        <span className="ibpf-hint-icon" aria-hidden>📋</span>
+        <div>
+          <small className="ibpf-hint-step">
+            {step === 'upload' && '步驟一 · 收案'}
+            {step === 'classroom' && '步驟二 · 教室'}
+            {step === 'blackboard' && '步驟二 · 黑板核對'}
+            {step === 'library' && '步驟三 · 圖書館'}
+            {step === 'interview' && '步驟四 · 圓桌追問'}
+            {step === 'done' && '案件完成'}
+          </small>
+          <p>{hint}</p>
+          {FLOW_SUBHINTS[step] && <p className="ibpf-hint-sub">{FLOW_SUBHINTS[step]}</p>}
+        </div>
+      </aside>
+
+      {/* ---- upload：上傳論文 ---- */}
+      {step === 'upload' && (
+        <div className="ibpf-panel ibpf-upload">
+          <h2>請上傳一篇論文</h2>
+          <p>支援 .txt／.md／.pdf。上傳後系統會分段，並產生 AI 幻覺對照版與證物袋。</p>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".txt,.md,.pdf,text/plain,text/markdown,application/pdf"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files && e.target.files[0];
+              if (f) handleFile(f);
+              e.target.value = '';
+            }}
+          />
+          <button type="button" className="ibpf-primary" disabled={busy} onClick={() => fileRef.current?.click()}>
+            {busy ? '處理中……' : '選擇檔案 →'}
+          </button>
+          {busy && <p className="ibpf-busy">{UPLOAD_BUSY}</p>}
+          {error && <p className="ibpf-error">{error}</p>}
+        </div>
+      )}
+
+      {/* ---- classroom：走到黑板前 ---- */}
+      {step === 'classroom' && data && (
+        <div className="ibpf-panel">
+          <h2>教室 · 黑板</h2>
+          <p>論文《{data.title}》已分成 {data.sections.length} 段贴上黑板。</p>
+          {!atBoard ? (
+            <button type="button" className="ibpf-primary" onClick={() => setAtBoard(true)}>
+              前往教室，走到黑板前 →
+            </button>
+          ) : (
+            <button type="button" className="ibpf-primary" onClick={() => { setStep('blackboard'); setShowBoard(true); }}>
+              點黑板，開始逐段核對 →
+            </button>
+          )}
+        </div>
+      )}
+
+      {showBoard && data && (
+        <BlackboardWindow
+          sections={data.sections}
+          onClose={() => {
+            setShowBoard(false);
+            // 未核完就關窗：留在 classroom，隨時可再開
+            setStep((s) => (s === 'blackboard' ? 'classroom' : s));
+          }}
+          onFinish={(r) => {
+            setShowBoard(false);
+            finishBoard(r);
+          }}
+        />
+      )}
+
+      {/* ---- library：到圖書館看結果 ---- */}
+      {step === 'library' && data && (
+        <div className="ibpf-panel">
+          <h2>圖書館 · 電腦</h2>
+          <p>請到圖書館看結果——檔案管理員已把你的採證紀錄存進電腦。</p>
+          {!atComputer ? (
+            <button type="button" className="ibpf-primary" onClick={() => setAtComputer(true)}>
+              前往圖書館，走到電腦前 →
+            </button>
+          ) : (
+            <button type="button" className="ibpf-primary" onClick={() => setShowResult(true)}>
+              點電腦查看採證結果 →
+            </button>
+          )}
+        </div>
+      )}
+
+      {showResult && data && (
+        <ResultWindow
+          sections={data.sections}
+          results={results}
+          onClose={() => {
+            setShowResult(false);
+            setStep('interview');
+          }}
+        />
+      )}
+
+      {/* ---- interview：圓桌追問 ---- */}
+      {step === 'interview' && data && (
+        <WrongInterview
+          paperTitle={data.title}
+          sections={data.sections}
+          results={results}
+          onDone={() => setStep('done')}
+        />
+      )}
+
+      {/* ---- done：恭喜 ---- */}
+      {step === 'done' && data && (
+        <div className="ibpf-panel ibpf-done">
+          <h2>案件完成</h2>
+          <p>
+            恭喜——你讀完了一篇論文《{data.title}》。每一段都親眼核對過，
+            AI 的幻覺沒有騙過你。
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}

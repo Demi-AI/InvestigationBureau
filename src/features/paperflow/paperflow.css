@@ -1,0 +1,320 @@
+/* paperflow.css — 論文核對主流程樣式（class 前綴 ibpf-）
+   視覺沿用本專案：深青綠 #0b232b ＋ 暖木 #cda976 ＋ 紙色 #f0ecdf。 */
+
+/* ---------- 容器與提示條 ---------- */
+.ibpf-root {
+  position: relative;
+  pointer-events: auto;
+}
+
+.ibpf-hint {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  max-width: 560px;
+  background: #0c242bd9;
+  border-left: 3px solid #dcbb7b;
+  padding: 14px 18px;
+  color: #f4eee2;
+  box-shadow: 0 10px 28px #06131bcc;
+}
+.ibpf-hint-icon { font-size: 20px; }
+.ibpf-hint-step {
+  display: block;
+  color: #dcbf8c;
+  font-size: 11px;
+  letter-spacing: 2px;
+  margin-bottom: 4px;
+}
+.ibpf-hint p { margin: 0; font-size: 14px; line-height: 1.7; }
+.ibpf-hint-sub { margin-top: 6px; color: #a7c0bc; font-size: 12px; }
+
+/* ---------- 步驟面板 ---------- */
+.ibpf-panel {
+  max-width: 560px;
+  margin-top: 12px;
+  background: #0b232be8;
+  border: 1px solid #cda97666;
+  padding: 20px 22px;
+  color: #f4eee2;
+  box-shadow: 0 12px 35px #06131bcc;
+}
+.ibpf-panel h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  letter-spacing: 1px;
+  color: #e9c98b;
+}
+.ibpf-panel p { margin: 6px 0 14px; font-size: 13px; line-height: 1.8; color: #cfe0da; }
+.ibpf-busy { color: #a7c0bc; font-size: 12px; }
+.ibpf-error {
+  border-left: 3px solid #b4574a;
+  background: #3a1d1ad0;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: #f0d9c8;
+}
+.ibpf-done { border-color: #cda976; }
+
+/* ---------- 通用按钮 ---------- */
+.ibpf-primary {
+  border: 1px solid #cda976;
+  background: #294b53;
+  color: #f4eee2;
+  font-weight: 800;
+  letter-spacing: 1px;
+  padding: 10px 18px;
+}
+.ibpf-primary:hover:not(:disabled) { background: #3e6b6e; }
+.ibpf-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ---------- 覆罩／視窗（蓋過遊戲 overlay，與 roundtable 同層） ---------- */
+.ibpf-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  display: grid;
+  place-items: center;
+}
+.ibpf-mask {
+  position: absolute;
+  inset: 0;
+  background: #041218b9;
+  backdrop-filter: blur(3px);
+}
+.ibpf-stage {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: min(920px, 94vw);
+  max-height: 88dvh;
+}
+
+/* 立绘旁站的角色（教師／檔案管理員文字徽章） */
+.ibpf-teacher,
+.ibpf-archivist {
+  flex: 0 0 130px;
+  background: #0b232bfa;
+  border: 1px solid #cda97666;
+  padding: 14px 12px;
+  text-align: center;
+  color: #f4eee2;
+}
+.ibpf-portrait {
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 8px;
+  background: #cba679;
+  color: #1b3036;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  font-weight: 900;
+}
+.ibpf-portrait-archivist { background: #6f8f86; color: #0c1f1a; }
+.ibpf-teacher strong,
+.ibpf-archivist strong { font-size: 13px; letter-spacing: 1px; color: #e9c98b; }
+.ibpf-teacher p,
+.ibpf-archivist p { margin: 8px 0 0; font-size: 11px; line-height: 1.7; color: #a7c0bc; }
+
+/* ---------- 視窗本體 ---------- */
+.ibpf-window {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-height: 88dvh;
+  overflow-y: auto;
+  background: #0b232bfa;
+  color: #f4eee2;
+  border: 1px solid #cda976;
+  box-shadow: 0 24px 80px #0009;
+  padding: 16px 20px 20px;
+}
+.ibpf-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #cda97644;
+  margin-bottom: 12px;
+}
+.ibpf-kicker { display: block; color: #dcbf8c; font-size: 10px; letter-spacing: 2px; }
+.ibpf-title { font-size: 16px; letter-spacing: 1px; }
+.ibpf-close {
+  background: transparent;
+  border: none;
+  color: #dcbf8c;
+  font-size: 22px;
+  line-height: 1;
+  padding: 2px 6px;
+}
+.ibpf-close:hover { color: #fff; }
+
+/* ---------- 黑板雙欄 ---------- */
+.ibpf-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.ibpf-col {
+  border: 1px solid #cda97633;
+  background: #10333d;
+  padding: 12px 14px;
+  min-width: 0;
+}
+.ibpf-col small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #dcbf8c;
+  font-size: 10px;
+  letter-spacing: 2px;
+  margin-bottom: 6px;
+}
+.ibpf-col h3 { margin: 0 0 8px; font-size: 14px; color: #f0ecdf; }
+.ibpf-col p { margin: 0; font-size: 13px; line-height: 1.8; color: #cfe0da; }
+.ibpf-col-original { border-left: 3px solid #6f8f86; }
+.ibpf-col-ai { border-left: 3px solid #bc8d52; }
+
+/* 幻覺類型徽章（暖木色） */
+.ibpf-hallu-badge {
+  background: #bc8d5229;
+  border: 1px solid #cda976;
+  color: #e9c98b;
+  font-size: 10px;
+  letter-spacing: 1px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+/* ---------- 證物袋 ---------- */
+.ibpf-bag { margin-top: 14px; border-top: 1px dashed #cda97644; padding-top: 12px; }
+.ibpf-bag-head { display: flex; align-items: baseline; gap: 8px; }
+.ibpf-bag-head strong { color: #e9c98b; letter-spacing: 1px; }
+.ibpf-bag-head small { color: #a7c0bc; font-size: 11px; }
+.ibpf-bag-question { margin: 8px 0 10px; font-size: 13px; line-height: 1.7; color: #f4eee2; }
+.ibpf-bag-options { display: grid; gap: 8px; }
+.ibpf-option {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  text-align: left;
+  border: 1px solid #9caa9f55;
+  background: #10333d;
+  color: #f4eee2;
+  padding: 9px 12px;
+}
+.ibpf-option:hover:not(:disabled) { background: #1c4a52; border-color: #cda976; }
+.ibpf-option-selected { border-color: #cda976; background: #244652; }
+.ibpf-option-right { border-color: #7fb08a; background: #1d3a34; }
+.ibpf-option-wrong { border-color: #b4574a; background: #3a1d1a; }
+.ibpf-option-id {
+  flex: none;
+  background: #cba679;
+  color: #1b3036;
+  font-weight: 900;
+  font-size: 11px;
+  padding: 1px 7px;
+}
+.ibpf-option-text { font-size: 13px; line-height: 1.6; }
+.ibpf-send {
+  margin-top: 12px;
+  border: 1px solid #cda976;
+  background: #294b53;
+  color: #f4eee2;
+  font-weight: 800;
+  letter-spacing: 2px;
+  padding: 9px 22px;
+}
+.ibpf-send:hover:not(:disabled) { background: #3e6b6e; }
+.ibpf-send:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* 黑板結算 */
+.ibpf-board-done { margin-top: 14px; border-top: 1px dashed #cda97644; padding-top: 12px; }
+.ibpf-board-done strong { color: #e9c98b; }
+.ibpf-board-done p { margin: 6px 0 12px; font-size: 13px; color: #cfe0da; }
+
+/* ---------- 結果視窗 ---------- */
+.ibpf-grade-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border: 1px solid #cda97644;
+  background: #10333d;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+}
+.ibpf-grade {
+  flex: none;
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+  font-weight: 900;
+  border: 2px solid #cda976;
+  color: #e9c98b;
+  background: #0b232b;
+}
+.ibpf-grade-C { border-color: #bc8d52; color: #e8b877; }
+.ibpf-grade-D { border-color: #b4574a; color: #e09384; }
+.ibpf-grade-stat { margin: 0; font-weight: 800; font-size: 14px; }
+.ibpf-grade-note { margin: 4px 0 0; font-size: 12px; color: #a7c0bc; }
+
+.ibpf-result-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ibpf-result-item {
+  border: 1px solid #9caa9f33;
+  border-left: 3px solid #9caa9f55;
+  background: #0e2b33;
+  padding: 10px 14px;
+}
+.ibpf-result-ok { border-left-color: #7fb08a; }
+.ibpf-result-bad { border-left-color: #b4574a; }
+.ibpf-result-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ibpf-result-head strong { font-size: 13px; color: #f0ecdf; }
+.ibpf-result-mark { margin-left: auto; font-weight: 900; }
+.ibpf-result-ok .ibpf-result-mark { color: #7fb08a; }
+.ibpf-result-bad .ibpf-result-mark { color: #e09384; }
+.ibpf-result-item p { margin: 6px 0 0; font-size: 12px; line-height: 1.7; color: #cfe0da; }
+.ibpf-result-chosen { color: #e8b877; }
+.ibpf-result-correct { color: #9fd0aa; }
+.ibpf-result-explain { color: #a7c0bc; }
+.ibpf-result-lead { margin: 14px 0 10px; font-size: 12px; color: #dcbf8c; }
+
+/* ---------- 圓桌追問 ---------- */
+.ibpf-window-interview { max-width: 640px; }
+.ibpf-interviewer { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.ibpf-avatar {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  background: #10333d;
+  border: 1px solid #cda97666;
+  font-size: 20px;
+}
+.ibpf-interviewer strong { color: #e9c98b; letter-spacing: 1px; }
+.ibpf-thinking { color: #a7c0bc; font-size: 11px; }
+.ibpf-interview-q {
+  margin: 8px 0;
+  padding: 10px 14px;
+  background: #10333d;
+  border-left: 3px solid #cba679;
+  font-size: 13px;
+  line-height: 1.8;
+  color: #f4eee2;
+}
+.ibpf-interview-context { margin: 0 0 10px; font-size: 12px; color: #a7c0bc; }
+.ibpf-interview-lead { margin: 4px 0 14px; font-size: 13px; line-height: 1.8; color: #cfe0da; }
+.ibpf-interview-feedback { margin-top: 12px; }
+.ibpf-interview-feedback strong { display: block; margin-bottom: 4px; }
+.ibpf-interview-ok strong { color: #9fd0aa; }
+.ibpf-interview-bad strong { color: #e09384; }
+.ibpf-interview-feedback p { margin: 0 0 12px; font-size: 12px; line-height: 1.7; color: #a7c0bc; }
+
+/* ---------- 窄屏降級 ---------- */
+@media (max-width: 760px) {
+  .ibpf-stage { flex-direction: column; width: 94vw; overflow-y: auto; }
+  .ibpf-teacher, .ibpf-archivist { flex: none; width: 100%; }
+  .ibpf-cols { grid-template-columns: 1fr; }
+}

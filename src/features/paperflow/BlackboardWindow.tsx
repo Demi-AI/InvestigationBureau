@@ -1,0 +1,116 @@
+// BlackboardWindow.tsx — 教室黑板視窗：左欄論文原文、右欄 AI 幻覺版，逐段對應；
+// 右欄標 hallucinationType 徽章；下方證物袋（EvidenceBag）逐段核對。
+// 事件：每段送出派發 'ib:section-checked'；全部核完派發 'ib:flow-grade'（含等級）。
+// 教師立繪以文字徽章呈現（沿用對話列 .portrait 的暖木風格）。
+
+import { useMemo, useState } from 'react';
+import EvidenceBag from './EvidenceBag.tsx';
+import {
+  appendCheck,
+  checkedCount,
+  countWrong,
+  gradeOf,
+  EVT_FLOW_GRADE,
+  EVT_SECTION_CHECKED,
+  GRADE_LABELS,
+} from './flow.ts';
+import type { CheckResult, PaperSection } from './flow.ts';
+import './paperflow.css';
+
+interface Props {
+  sections: PaperSection[];
+  /** 全部段落核完後回呼（PaperFlow 用來推導下一步） */
+  onFinish: (results: CheckResult[]) => void;
+  /** 關閉視窗（未完成時可先離開，進度保留在 parent） */
+  onClose: () => void;
+}
+
+/** 黑板雙欄核對視窗。 */
+export default function BlackboardWindow({ sections, onFinish, onClose }: Props) {
+  const [results, setResults] = useState<CheckResult[]>([]);
+  // 指標：目前核對到第幾段；全部完成後停在最後一段供覆盤
+  const [cursor, setCursor] = useState(0);
+
+  const total = sections.length;
+  const idx = Math.min(cursor, Math.max(total - 1, 0));
+  const section = sections[idx];
+  const done = useMemo(() => total > 0 && checkedCount(results, sections) >= total, [results, sections, total]);
+  const wrong = countWrong(results, sections);
+
+  const handleSend = (chosenId: string) => {
+    if (!section) return;
+    const right = section.evidence.options.find((o) => o.correct);
+    const correct = !!right && right.id === chosenId;
+    const result: CheckResult = { sectionId: section.id, chosenId, correct };
+    const next = appendCheck(results, result);
+    setResults(next);
+    window.dispatchEvent(
+      new CustomEvent(EVT_SECTION_CHECKED, { detail: { sectionId: section.id, correct, index: section.index } }),
+    );
+    if (checkedCount(next, sections) >= total) {
+      // 全部核完：結算並派發 'ib:flow-grade'
+      const w = countWrong(next, sections);
+      const grade = gradeOf(w);
+      window.dispatchEvent(new CustomEvent(EVT_FLOW_GRADE, { detail: { grade, wrong: w, total } }));
+      onFinish(next);
+    } else {
+      setCursor((c) => Math.min(c + 1, total - 1));
+    }
+  };
+
+  if (!section) return null;
+
+  return (
+    <div className="ibpf-overlay">
+      <div className="ibpf-mask" onClick={onClose} />
+      <div className="ibpf-stage">
+        {/* 教師立繪（文字徽章）：站在視窗旁 */}
+        <aside className="ibpf-teacher" aria-label="指導教授">
+          <div className="ibpf-portrait" aria-hidden>教</div>
+          <strong>指導教授</strong>
+          <p>「把兩欄並排看——AI 最會在細節動手腳。」</p>
+        </aside>
+
+        <section className="ibpf-window ibpf-window-board" role="dialog" aria-modal="true" aria-label="黑板核對">
+          <header className="ibpf-head">
+            <div>
+              <small className="ibpf-kicker">教室黑板 · 逐段核對</small>
+              <strong className="ibpf-title">第 {idx + 1} ／ {total} 段</strong>
+            </div>
+            <button type="button" className="ibpf-close" aria-label="關閉" onClick={onClose}>×</button>
+          </header>
+
+          <div className="ibpf-cols">
+            <article className="ibpf-col ibpf-col-original">
+              <small>論文原文</small>
+              <h3>{section.title}</h3>
+              <p>{section.originalText}</p>
+            </article>
+            <article className="ibpf-col ibpf-col-ai">
+              <small>
+                AI 改寫版
+                <span className="ibpf-hallu-badge">{section.hallucinationType}</span>
+              </small>
+              <h3>{section.title}</h3>
+              <p>{section.aiText}</p>
+            </article>
+          </div>
+
+          {done ? (
+            <div className="ibpf-board-done">
+              <strong>全部 {total} 段核對完畢</strong>
+              <p>答錯 {wrong} 段，總分等級 {gradeOf(wrong)}。{GRADE_LABELS[gradeOf(wrong)]}</p>
+              <button type="button" className="ibpf-primary" onClick={onClose}>前往圖書館 →</button>
+            </div>
+          ) : (
+            <EvidenceBag
+              key={section.id}
+              evidence={section.evidence}
+              onSubmit={handleSend}
+            />
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
