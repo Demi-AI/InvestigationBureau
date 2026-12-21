@@ -119,10 +119,8 @@ export const IB_SCENES3D: readonly Scene3D[] = Object.freeze([
     image: SCENE_ART_3D.hub,
     hotspots: Object.freeze<readonly Hotspot3D[]>([
       { id: 'report', label: '調查電腦（上傳論文）', kind: 'paper', pos: [-0.9, 1.12, 0.5], pctX: 57, pctY: 80, event: 'scene:item', detail: 'report', collect: false },
-      { id: 'board', label: '案件證據板', kind: 'board', pos: [1.2, 2.6, -4.78], pctX: 76, pctY: 40, event: 'ib:board', detail: null, collect: false },
       { id: 'npc-instructor', label: '林教官', kind: 'standee', npc: 'instructor', pos: [-3.2, 1.0, -1.2], pctX: 27, pctY: 42, event: 'ib:talk', detail: { npc: 'instructor' }, collect: false },
       { id: 'roundtable', label: '圓桌訪談', kind: 'marker', pos: [0, 0.78, 2.8], pctX: 44, pctY: 88, event: 'ib:roundtable', detail: null, collect: false },
-      { id: 'reportlab', label: 'AI 報告模擬 Lab', kind: 'marker', pos: [0.93, 1.39, 0.44], pctX: 64, pctY: 70, event: 'ib:reportlab', detail: null, collect: false },
     ]),
   },
   {
@@ -343,7 +341,6 @@ export function createScene3D() {
   /* ── 過場與場景套用 ───────────────────────────────── */
 
   function applyScene(scene: Scene3D) {
-    buildHotbar(scene);
     if (ready) applyScene3D(scene);
     else if (fellBack) applySceneFallback(scene);
     // three 仍在初始化時：記住 currentId，初始化完成後會套用。
@@ -985,7 +982,7 @@ export function createScene3D() {
     resetOrbitCamera();
     modeBtn.textContent = '進入第一人稱';
     modeBtn.classList.remove('is-fp');
-    hintEl.textContent = '拖曳環繞．滾輪縮放．點擊物件調查';
+    hintEl.textContent = '拖曳環繞．滾輪縮放．WASD 走動．點擊物件調查';
     hintEl.classList.remove('is-fp');
     crosshairEl.hidden = true;
     if (epromptEl) epromptEl.hidden = true;
@@ -1141,8 +1138,20 @@ export function createScene3D() {
 
     // 第一人稱鍵盤：WASD 與方向鍵移動；E 鍵觸發瞄準中的熱點（與點擊同一路徑）。
     globalThis.document.addEventListener('keydown', (ev) => {
-      if (!fpWanted) return;
       const k = ev.key.toLowerCase();
+      const typing = (() => {
+        const t = ev.target as HTMLElement | null;
+        return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA');
+      })();
+      if (typing) return;
+      if (!fpWanted) {
+        // 軌道模式：只記錄移動鍵（WASD／方向鍵走動），其他鍵不攔截
+        if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+          keys[k] = true;
+          ev.preventDefault();
+        }
+        return;
+      }
       if (k === 'e') {
         if (anyPanelOpen()) return; // 面板開著時不觸發
         const mesh = findAimTarget();
@@ -1188,6 +1197,39 @@ export function createScene3D() {
 
   let lastFrameAt = 0;
 
+  // 軌道模式走動：WASD／方向鍵沿地面平移相機（不必進第一人稱也能逛）。
+  function moveOrbit(dt: number) {
+    let ix = 0;
+    let iz = 0;
+    if (keys['w'] || keys['arrowup']) iz -= 1;
+    if (keys['s'] || keys['arrowdown']) iz += 1;
+    if (keys['a'] || keys['arrowleft']) ix -= 1;
+    if (keys['d'] || keys['arrowright']) ix += 1;
+    if (!ix && !iz) return;
+    const len = Math.hypot(ix, iz);
+    ix /= len;
+    iz /= len;
+    // 相機朝目標的地面投影＝前方；右側＝前方順時針轉 90°
+    const fx = camera.position.x - controls.target.x;
+    const fz = camera.position.z - controls.target.z;
+    const fl = Math.hypot(fx, fz) || 1;
+    const fwdX = -fx / fl;
+    const fwdZ = -fz / fl;
+    const rightX = -fwdZ;
+    const rightZ = fwdX;
+    const speed = 3.2;
+    const dx = (fwdX * -iz + rightX * ix) * speed * dt;
+    const dz = (fwdZ * -iz + rightZ * ix) * speed * dt;
+    const limX = ROOM_3D.halfWidth - ROOM_3D.margin;
+    const limZ = ROOM_3D.halfDepth - ROOM_3D.margin;
+    const nx = Math.max(-limX, Math.min(limX, controls.target.x + dx));
+    const nz = Math.max(-limZ, Math.min(limZ, controls.target.z + dz));
+    controls.target.x = nx;
+    controls.target.z = nz;
+    camera.position.x += nx - (controls.target.x - dx);
+    camera.position.z += nz - (controls.target.z - dz);
+  }
+
   function loop(now) {
     if (!ready) return;
     const dt = lastFrameAt ? (now - lastFrameAt) / 1000 : 0.016;
@@ -1195,6 +1237,7 @@ export function createScene3D() {
     if (fpWanted) {
       updateFP(dt);
     } else if (controls) {
+      moveOrbit(dt);
       controls.update();
     }
 
@@ -1231,7 +1274,8 @@ export function createScene3D() {
       if (hoverMesh) {
         const spot = hoverMesh.userData.hotspot;
         const done = spot.collect && gate.has(spot.id);
-        showTooltip(done ? spotLabel(spot) : `${spotLabel(spot)}　·　點擊查看`, pointerClient.x, pointerClient.y);
+        // 角色立繪没有詳細解說：hover 只顯示名字，不承諾「點擊查看」
+        showTooltip(spot.kind === 'standee' ? spot.label : (done ? spotLabel(spot) : `${spotLabel(spot)}　·　點擊查看`), pointerClient.x, pointerClient.y);
       } else {
         hideTooltip();
       }
@@ -1259,30 +1303,6 @@ export function createScene3D() {
     if (hintEl) hintEl.textContent = '點擊物件調查（本機不支援 WebGL，已改用平面模式）';
     const pending = IB_SCENES3D.find((s) => s.id === currentId);
     if (pending) applySceneFallback(pending);
-  }
-
-  // 熱點按钮列（3D 路徑也用）：orbit 模式下把当前房間熱點列成按钮，
-  // 讓「點場景物件」有等价的 DOM 入口（無縫接 raycast 之外的操作者與測試）。
-  let hotbarEl: any = null;
-  function buildHotbar(scene: Scene3D) {
-    if (!hintEl?.parentElement) return;
-    if (!hotbarEl) {
-      hotbarEl = makeEl('div', 'ib3d-hotbar');
-      hintEl.parentElement.appendChild(hotbarEl);
-    }
-    hotbarEl.replaceChildren();
-    for (const spot of scene.hotspots) {
-      const btn = makeEl('button', 'ib3d-hotspot-btn');
-      btn.type = 'button';
-      btn.textContent = spot.label;
-      btn.setAttribute('data-hotspot', spot.id);
-      btn.addEventListener('click', () => {
-        const mesh = hotMeshes.find((m) => m.userData.hotspot?.id === spot.id);
-        if (mesh) activateMesh(mesh);
-        else activate(spot);
-      });
-      hotbarEl.appendChild(btn);
-    }
   }
 
   function applySceneFallback(scene: Scene3D) {
@@ -1337,7 +1357,7 @@ export function createScene3D() {
     const vignette = makeEl('div', 'ib3d-vignette');
     tooltipEl = makeEl('div', 'ib3d-tooltip');
     tooltipEl.hidden = true;
-    hintEl = makeEl('div', 'ib3d-hint', '拖曳環繞．滾輪縮放．點擊物件調查');
+    hintEl = makeEl('div', 'ib3d-hint', '拖曳環繞．滾輪縮放．WASD 走動．點擊物件調查');
     modeBtn = makeEl('button', 'ib3d-mode', '進入第一人稱');
     modeBtn.type = 'button';
     modeBtn.addEventListener('click', () => {

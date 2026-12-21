@@ -56,9 +56,9 @@ test('hub 熱點事件映射正確', () => {
   assert.equal(byId.report.event, 'scene:item');
   assert.equal(byId.report.detail, 'report');
   assert.equal(byId.report.collect, false); // 調查電腦可重複點擊（上傳入口）
-  assert.equal(byId.board.event, 'ib:board');
-  assert.equal(byId.board.detail, null);
-  assert.equal(byId.board.collect, false);
+  // 案件證據板與 AI 報告模擬 Lab 已移除
+  assert.equal(byId.board, undefined);
+  assert.equal(byId.reportlab, undefined);
   assert.equal(byId['npc-instructor'].event, 'ib:talk');
   assert.deepEqual(byId['npc-instructor'].detail, { npc: 'instructor' });
 });
@@ -114,14 +114,14 @@ test('activateHotspot：證物首次派發、重複傳回 null；非 collect 熱
   assert.deepEqual(activateHotspot(report, gate), { type: 'scene:item', detail: 'report' });
 });
 
-test('activateHotspot：ib:board 不帶 detail', () => {
+test('activateHotspot：ib:roundtable 不帶 detail', () => {
   const gate = createCollectGate();
-  const board = IB_SCENES3D[0].hotspots.find((h) => h.id === 'board');
+  const board = IB_SCENES3D[0].hotspots.find((h) => h.id === 'roundtable');
   const action = activateHotspot(board, gate);
-  assert.equal(action.type, 'ib:board');
+  assert.equal(action.type, 'ib:roundtable');
   assert.equal(action.detail, undefined);
   // 非收集類可重複觸發。
-  assert.equal(activateHotspot(board, gate).type, 'ib:board');
+  assert.equal(activateHotspot(board, gate).type, 'ib:roundtable');
 });
 
 test('activateHotspot：ib:talk 可重複觸發', () => {
