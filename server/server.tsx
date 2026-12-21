@@ -206,6 +206,42 @@ async function paperEvidence(req:IncomingMessage,res:ServerResponse):Promise<voi
   }catch(e:any){if(/too large/.test(e.message))sendJson(res,413,{error:'請求過大'});else if(/JSON|Unexpected/.test(String(e)))sendJson(res,400,{error:'請求格式錯誤'});else sendJson(res,502,{error:e.message})}
 }
 
+// POST /api/interview-wrong {paperTitle, wrongItems, speaker, history} → 圓桌追問一輪
+// （提示詞：tools/interviewer.md）；LLM 失敗時走本地備援追問（從 wrongItems 取第一段）。
+async function interviewWrong(req:IncomingMessage,res:ServerResponse):Promise<void>{
+  try{
+    const parsed=await readJsonBody(req,200000);
+    const paperTitle=String(parsed.paperTitle||'').trim()||'這篇論文';
+    const wrongItems=Array.isArray(parsed.wrongItems)?parsed.wrongItems.slice(0,20):[];
+    const speaker=['instructor','teacher','archivist'].includes(String(parsed.speaker))?String(parsed.speaker):'instructor';
+    const history=Array.isArray(parsed.history)?parsed.history.slice(-20):[];
+    const askedIds=new Set(history.map((h:any)=>String(h&&h.sectionId||'')).filter(Boolean));
+    const pending=wrongItems.filter((w:any)=>w&&String(w.sectionId||'')&&!askedIds.has(String(w.sectionId||'')));
+    // 全部問完 → 收尾祝賀
+    if(!wrongItems.length||!pending.length){
+      sendJson(res,200,{speaker,question:`過關了。《${paperTitle}》沒能騙過你——恭喜你自己讀完了一篇論文。`,retryOptions:[],correctOptionId:'',done:true,source:'fallback'});
+      return;
+    }
+    const target=pending[0];
+    try{
+      const sys=await loadTool('interviewer');
+      const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({paperTitle,wrongItems,speaker,history})}],{maxTokens:1200,temperature:0.6,timeoutMs:30000});
+      const data=parseJsonLoose(out);
+      const question=String(data?.question||'').trim();
+      const retryOptions=Array.isArray(data?.retryOptions)?data.retryOptions.filter((o:any)=>o&&String(o.text||'').trim()).map((o:any,i:number)=>({id:String(o.id||'r'+(i+1)),text:String(o.text).trim()})):[];
+      const correctOptionId=String(data?.correctOptionId||'');
+      if(question&&retryOptions.length>=2&&retryOptions.some((o:any)=>o.id===correctOptionId)){
+        sendJson(res,200,{speaker,question,retryOptions,correctOptionId,done:data?.done===true,sectionId:String(target.sectionId||''),source:'model'});
+        return;
+      }
+    }catch(e){logModelIssue('interview-wrong',e)}
+    // 本地備援：用 wrongItems 第一段組一個追問
+    const q=`你在「${String(target.title||'')}」那段選了「${String(target.chosenText||'')}」——回到原文，那個出處或數字，真的支持這個結論嗎？`;
+    const opts=[{id:'r1',text:String(target.chosenText||'玩家原選')},{id:'r2',text:String(target.correctText||'正確判讀')}];
+    sendJson(res,200,{speaker,question:q,retryOptions:opts,correctOptionId:'r2',done:false,sectionId:String(target.sectionId||''),source:'fallback'});
+  }catch(e:any){if(/too large/.test(e.message))sendJson(res,413,{error:'請求過大'});else if(/JSON|Unexpected/.test(String(e)))sendJson(res,400,{error:'請求格式錯誤'});else sendJson(res,502,{error:e.message})}
+}
+
 // 驗證前端送來的 sections：抓出 id/originalText，並推定 lang。withEvidence=true 時
 // 一併保留 hallucinationType（供 /api/paper-evidence 的 fallback 使用）。
 function normalizeSections(raw:any,withEvidence=false):{lang:'zh'|'en';list:any[]}{
@@ -251,6 +287,7 @@ createServer(async(req:IncomingMessage,res:ServerResponse)=>{try{const host=req.
 if(p.startsWith('/api/')){
 if(p==='/api/chat'){if(req.method!=='POST'){res.writeHead(405).end();return}await proxyChat(req,res);return}
 if(p==='/api/interview-round'){if(req.method!=='POST'){res.writeHead(405).end();return}await interviewRound(req,res);return}
+if(p==='/api/interview-wrong'){if(req.method!=='POST'){res.writeHead(405).end();return}await interviewWrong(req,res);return}
 if(p==='/api/report-generate'){if(req.method!=='POST'){res.writeHead(405).end();return}await reportGenerate(req,res);return}
 if(p==='/api/paper-sections'){if(req.method!=='POST'){res.writeHead(405).end();return}await paperSections(req,res);return}
 if(p==='/api/paper-hallucinate'){if(req.method!=='POST'){res.writeHead(405).end();return}await paperHallucinate(req,res);return}

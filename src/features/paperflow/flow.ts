@@ -99,7 +99,7 @@ export function gradeOf(wrongCount: number): Grade {
 /** 等級的中文說明（結果視窗用）。 */
 export const GRADE_LABELS: Record<Grade, string> = {
   A: '頂尖調查員——幾乎沒被 AI 牽著走。',
-  B: '稱職調查員——避開了大部分陷阱，還有兩处可以再琢磨。',
+  B: '稱職調查員——避開了大部分陷阱，還有兩處可以再琢磨。',
   C: '菜鳥上路——AI 的幻覺至少騙過你一半。',
   D: '小心起義——你幾乎照單全收 AI 說的話。',
 };
@@ -115,7 +115,7 @@ export function nextStep(step: FlowStep): FlowStep | null {
   return ORDER[i + 1];
 }
 
-/** 步驟在狀態機中的序号（0 起；未知步驟回傳 -1）。 */
+/** 步驟在狀態機中的序號（0 起；未知步驟回傳 -1）。 */
 export function stepIndex(step: FlowStep): number {
   return ORDER.indexOf(step);
 }
@@ -283,19 +283,20 @@ export function mergeSections(base: PaperSection[], extra: PaperSection[]): Pape
 }
 
 /**
- * 圓桌追問一輪：把答錯上下文送到現有的 /api/interview-round。
- * body 沿用契約 {question, level, history}；回傳 {replies} 或 throw。
+ * 圓桌追問一輪：送到 /api/interview-wrong（提示詞 tools/interviewer.md）。
+ * body {paperTitle, wrongItems, speaker, history}；回傳 {question, retryOptions, correctOptionId, done} 或 throw。
  */
 export async function requestWrongRound(
-  context: string,
+  payload: { paperTitle: string; wrongItem: any; speaker: string; history?: any[] },
   fetchFn?: (url: string, opts: any) => Promise<any>,
 ): Promise<any> {
   const body = {
-    question: String(context || '').slice(0, 500),
-    level: 0,
-    history: [],
+    paperTitle: String(payload.paperTitle || ''),
+    wrongItems: [payload.wrongItem],
+    speaker: String(payload.speaker || 'instructor'),
+    history: Array.isArray(payload.history) ? payload.history : [],
   };
-  return postJson('/api/interview-round', body, fetchFn);
+  return postJson('/api/interview-wrong', body, fetchFn);
 }
 
 // ---------- 檔案讀取／PDF 簡單抽取 ----------

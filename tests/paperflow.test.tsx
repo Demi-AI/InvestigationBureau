@@ -265,18 +265,19 @@ await test('mergeSections：以 index 為鍵併回增量欄位，缺項保留原
 
 // ---------- 圓桌追問呼叫（/api/interview-round） ----------
 
-await test('requestWrongRound：呼叫 /api/interview-round，body 沿用契約', async () => {
+await test('requestWrongRound：呼叫 /api/interview-wrong，body 带 wrongItems 與 speaker', async () => {
   let seenUrl = '';
   let seenBody: any = null;
-  const res = await requestWrongRound('我在核對論文時判讀錯了 1 段。', async (url, opts) => {
+  const res = await requestWrongRound({ paperTitle: '測試論文', wrongItem: { sectionId: 'sec-1', title: '緒論', chosenText: 'A', correctText: 'B', explain: 'x' }, speaker: 'instructor', history: [] }, async (url, opts) => {
     seenUrl = url;
     seenBody = JSON.parse(opts.body);
-    return { ok: true, json: async () => ({ replies: [{ npc: 'instructor', name: '鑑識教官', text: '說說看', source: 'model' }] }) };
+    return { ok: true, json: async () => ({ question: '說說看', retryOptions: [{ id: 'r1', text: 'A' }, { id: 'r2', text: 'B' }], correctOptionId: 'r2', done: false, source: 'model' }) };
   });
-  assert.equal(seenUrl, '/api/interview-round');
-  assert.ok(seenBody.question.includes('判讀錯了 1 段'));
-  assert.ok(Array.isArray(seenBody.history));
-  assert.equal(res.replies.length, 1);
+  assert.equal(seenUrl, '/api/interview-wrong');
+  assert.equal(seenBody.paperTitle, '測試論文');
+  assert.equal(seenBody.wrongItems.length, 1);
+  assert.equal(seenBody.speaker, 'instructor');
+  assert.equal(res.question, '說說看');
 });
 
 // ---------- PDF 简单抽取 ----------

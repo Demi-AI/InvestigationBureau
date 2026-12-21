@@ -6,7 +6,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   buildInterviewTurns,
-  buildWrongContext,
   evaluateRetry,
   requestWrongRound,
   EVT_INTERVIEW_WRONG,
@@ -56,23 +55,20 @@ export default function WrongInterview({ paperTitle, sections, results, onDone }
     setBusy(true);
     setNpcReply('');
     try {
-      const ctx = buildWrongContext(paperTitle, [
-        {
-          sectionId: current.sectionId,
-          index: current.index,
-          title: current.title,
-          hallucinationType: '',
-          chosenId: '',
-          chosenText: '',
-          correctId: current.correctId,
-          correctText: current.options.find((o) => o.id === current.correctId)?.text || '',
-          explain: current.explain,
-        },
-      ]);
-      const data = await requestWrongRound(ctx);
-      const replies = Array.isArray(data && data.replies) ? data.replies : [];
-      const mine = replies.find((r: any) => r && r.npc === interviewer.npc) || replies[0];
-      setNpcReply(mine && typeof mine.text === 'string' ? mine.text : current.question);
+      const wrongItem = {
+        sectionId: current.sectionId,
+        index: current.index,
+        title: current.title,
+        hallucinationType: '',
+        chosenId: '',
+        chosenText: '',
+        correctId: current.correctId,
+        correctText: current.options.find((o) => o.id === current.correctId)?.text || '',
+        explain: current.explain,
+      };
+      const data = await requestWrongRound({ paperTitle, wrongItem, speaker: interviewer.npc, history: [] });
+      const q = data && typeof data.question === 'string' ? data.question.trim() : '';
+      setNpcReply(q || current.question);
     } catch {
       // 離線／伺服器未啟動：直接用本地追問文案
       setNpcReply(current.question);
