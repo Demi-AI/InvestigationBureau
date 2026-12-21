@@ -52,7 +52,7 @@ function mkSection(i: number, correctId = 'b'): PaperSection {
     title: `第${i + 1}章 標題${i + 1}`,
     originalText: `原文內容 ${i + 1}：樣本僅 12 人，結果僅供參考。`,
     aiText: `AI 改寫 ${i + 1}：大規模樣本證實結論穩健。`,
-    hallucinationType: '誇大数字',
+    hallucinationType: '誇大數字',
     evidence: {
       question: `第 ${i + 1} 段的 AI 版本哪裡有問題？`,
       options: [
@@ -89,7 +89,7 @@ await test('gradeOf：A 錯 0-2、B 錯 3-4、C 錯 5-7、D 錯 8+', () => {
   assert.equal(gradeOf(7), 'C');
   assert.equal(gradeOf(8), 'D');
   assert.equal(gradeOf(20), 'D');
-  // 非法输入一律归 0 錯 → A
+  // 非法輸入一律歸 0 錯 → A
   assert.equal(gradeOf(-3), 'A');
   assert.equal(gradeOf(NaN), 'A');
 });
@@ -141,7 +141,7 @@ await test('allChecked／checkedCount／countWrong 正确统计', () => {
   assert.equal(countWrong(full, SECTIONS), 2);
   // 空論文視為已完成
   assert.equal(allChecked([], []), true);
-  // 不在 sections 内的结果不计数
+  // 不在 sections 內的結果不計數
   assert.equal(countWrong([...full, { sectionId: 'zz', chosenId: 'a', correct: false }], SECTIONS), 2);
 });
 
@@ -200,7 +200,7 @@ await test('buildInterviewTurns：每個答錯段一輪，選項與正確 id 齊
   assert.equal(evaluateRetry('a', 'b'), false);
 });
 
-// ---------- 上传管線（stub fetch） ----------
+// ---------- 上傳管線（stub fetch） ----------
 
 /** 攔截 fetch 的 stub：依 URL 回假資料並記錄呼叫順序 */
 function mkFetch(calls: string[], sectionsResp: any[]) {
@@ -235,7 +235,7 @@ const BASE_SECTIONS = SECTIONS.map((s) => ({
   id: s.id, index: s.index, title: s.title, originalText: s.originalText, aiText: '', hallucinationType: '', evidence: null as any,
 }));
 
-await test('requestPaperUpload：依序呼叫三端點並合并完整 PaperFlowData', async () => {
+await test('requestPaperUpload：依序呼叫三端點並合併完整 PaperFlowData', async () => {
   const calls: string[] = [];
   const data = await requestPaperUpload('論文內文……', mkFetch(calls, BASE_SECTIONS));
   assert.deepEqual(calls, ['/api/paper-sections', '/api/paper-hallucinate', '/api/paper-evidence']);

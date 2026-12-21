@@ -334,7 +334,7 @@ export function isReadableText(text: string): boolean {
   if (!t) return false;
   // 只計「強字元」：英文字母、數字、中日韓文字、日文假名。
   // 標點與空白不計入分子（垃圾字串常充滿 ? . ! - 之類符號），
-  // 強字元佔全文比例低于 50% 即视为不可读（扫描档残留、压缩串、损坏编码）。
+  // 強字元佔全文比例低于 50% 即視為不可讀（掃描檔殘留、壓縮串、損壞編碼）。
   let strong = 0;
   for (const ch of t) {
     if (/[A-Za-z0-9\u3040-\u30ff\u4e00-\u9fff]/.test(ch)) strong++;
