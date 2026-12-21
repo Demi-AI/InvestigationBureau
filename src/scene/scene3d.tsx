@@ -141,7 +141,7 @@ export const IB_SCENES3D: readonly Scene3D[] = Object.freeze([
     hotspots: Object.freeze<readonly Hotspot3D[]>([
       { id: 'blackboard', label: '黑板（逐段核對）', kind: 'board', pos: [0, 2.4, -4.78], pctX: 50, pctY: 32, event: 'ib:board', detail: null, collect: false },
       { id: 'npc-student', label: '接受訪談的學生', kind: 'standee', npc: 'student', pos: [-2.4, 1.0, 0.6], pctX: 24, pctY: 60, event: 'ib:talk', detail: { npc: 'student' }, collect: false },
-      { id: 'npc-teacher', label: '試辦教師', kind: 'standee', npc: 'teacher', pos: [2.0, 1.0, -3.0], pctX: 66, pctY: 42, event: 'ib:talk', detail: { npc: 'teacher' }, collect: false },
+      { id: 'npc-teacher', label: '指導教授', kind: 'standee', npc: 'teacher', pos: [2.0, 1.0, -3.0], pctX: 66, pctY: 42, event: 'ib:talk', detail: { npc: 'teacher' }, collect: false },
     ]),
   },
 ]);
@@ -871,7 +871,7 @@ export function createScene3D() {
     roomGroup.add(chalkSign);
     box(4.6, 0.08, 0.16, mat(0x6b5335, 0.9), 0, 1.14, -4.9); // 粉筆槽
 
-    // 講台＋『試辦教師』立牌。
+    // 講台＋『指導教授』立牌。
     box(1.1, 0.9, 0.6, mat(0x74513a, 0.9), 1.8, 0.45, -3.6);
     addStandee(spotOf('npc-teacher'), 2.0, -3.0, -2.6);
 
