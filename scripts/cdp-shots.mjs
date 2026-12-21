@@ -81,17 +81,17 @@ await shot('07-blackboard');
 
 // 自動玩核對：每段勾前兩項→送出→看反饋→下一題
 for (let s = 0; s < 12; s++) {
-  const has = await ev(`(() => !![...document.querySelectorAll('button')].find(x => /送出重答/.test(x.textContent || '')))()`);
-  if (!has) break;
+  const nOpts = await ev(`document.querySelectorAll('.ibpf-option').length`);
+  if (!nOpts) break;
   await ev(`(() => { const opts = [...document.querySelectorAll('.ibpf-option')]; opts.slice(0, 2).forEach((o) => o.click()); return opts.length; })()`);
-  await sleep(300);
+  await sleep(400);
   if (s === 0) await shot('08-evidence-picked');
-  await clickText(/送出重答/);
-  await sleep(900);
-  if (s === 0) await shot('09-evidence-feedback');
-  const nx = await clickText(/下一題|完成訪談/);
-  console.log('section', s, 'next:', nx);
-  await sleep(700);
+  const hasSubmit = await ev(`!![...document.querySelectorAll('button')].find(x => /送出（/.test(x.textContent || ''))`);
+  if (!hasSubmit) { console.log('no submit at', s); break; }
+  await clickText(/送出（/);
+  await sleep(1000);
+  if (s === 0) await shot('09-evidence-midcheck');
+  console.log('section', s, 'submitted');
 }
 await shot('10-after-checks');
 

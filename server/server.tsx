@@ -468,7 +468,8 @@ async function interviewAsk(req:IncomingMessage,res:ServerResponse):Promise<void
       const user=JSON.stringify({paperTitle:String(parsed.paperTitle||'這篇論文'),speaker:speakerName[speaker],question,context:ctx,history});
       const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:user}],{maxTokens:1500,temperature:0.7,timeoutMs:45000});
       // 模型可能依 interviewer 契約回 JSON：取 question 欄；否則取純文字
-      const po=parseJsonLoose(out);
+      let po:any=null;
+      try{po=parseJsonLoose(out);}catch{po=null}
       const raw=(po&&typeof po==='object'&&typeof (po as any).question==='string')?String((po as any).question):String(out||'');
       answer=toTraditional(raw.replace(/```[a-z]*\n?/g,'').replace(/```$/g,'').trim());
       if(!answer)throw new Error('empty content');
