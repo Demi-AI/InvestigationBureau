@@ -1,14 +1,17 @@
-// tests/client.test.mjs — 委託人角色（client.js）＋ hints 新步驟引擎（純邏輯，無 DOM）
-// 執行：node tests/client.test.mjs
+// Node 測試環境：先把 *.css 解析鉤子掛上（必須在被測模組之前）
+import './css-hook.ts';
+// tests/client.test.ts — 委託人角色（client.ts）＋ hints 新步驟引擎（純邏輯，無 DOM）
+// 執行：node --test tests/client.test.ts
 import assert from 'node:assert/strict';
-import {
+// 被測模組用動態 import：確保 css-hook 的解析鉤子先註冊（處理 *.css）
+const {
   IB_CLIENT,
   CLIENT_INTROS,
   introFor,
   normalizeResult,
   summarize,
-} from '../client.js';
-import { createEngine, runSequence, STEPS } from '../hints.js';
+} = await import('../src/features/client/client.ts');
+const { createEngine, runSequence, STEPS } = await import('../src/features/hints/hints.ts');
 
 let passed = 0;
 function test(name, fn) {

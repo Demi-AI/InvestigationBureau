@@ -1,12 +1,15 @@
-// 幻覺調查局 — dialog.js 腳本資料 smoke test
-// 執行：node tests/dialog.smoke.mjs
+// Node 測試環境：先把 *.css 解析鉤子掛上（必須在被測模組之前）
+import './css-hook.ts';
+// 幻覺調查局 — dialog.ts 腳本資料 smoke test
+// 執行：node --test tests/dialog.test.ts
 // 驗證：
 // 1. 四個角色 × 兩個案件都有腳本內容，每角色每案件 3-5 題
 // 2. 每題都有問題文字（q）與回答（a）
 // 3. 腳本引用的數字與案件事實一致，無捏造數字
 // 4. 案件關鍵事實關鍵字存在（防止與事實矛盾）
 
-import { IB_SCRIPTS, IB_NPCS } from '../dialog.js';
+// 被測模組用動態 import：確保 css-hook 的解析鉤子先註冊（處理 *.css）
+const { IB_SCRIPTS, IB_NPCS } = await import('../src/features/dialog/dialog.ts');
 
 let failures = 0;
 const ok = (cond, msg) => {

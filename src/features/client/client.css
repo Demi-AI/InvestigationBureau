@@ -1,0 +1,188 @@
+/* 幻覺調查局 — 委託人對話樣式（client.js／張組長，文字徽章、無立繪） */
+
+.ibc-root {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  font-family: system-ui, -apple-system, 'Noto Sans TC', sans-serif;
+}
+
+.ibc-shade {
+  position: absolute;
+  inset: 0;
+  background: #041218c4;
+  backdrop-filter: blur(3px);
+}
+
+.ibc-panel {
+  position: relative;
+  width: min(680px, 94vw);
+  max-height: 86dvh;
+  display: flex;
+  flex-direction: column;
+  background: #0b232bf2;
+  color: #f4eee2;
+  border: 1px solid #cda976;
+  box-shadow: 0 24px 80px #000a;
+}
+
+.ibc-top {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  padding: 18px 22px 12px;
+  border-bottom: 1px solid #cda97644;
+}
+
+.ibc-top small {
+  display: block;
+  color: #dcbf8c;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 2px;
+}
+
+.ibc-name {
+  margin: 4px 0 0;
+  font-size: 22px;
+  color: #e9c98b;
+}
+
+.ibc-close {
+  border: 0;
+  background: transparent;
+  color: #f4eee2;
+  font-size: 28px;
+  line-height: 1;
+  padding: 2px 6px;
+}
+
+.ibc-close:hover {
+  color: #e9c98b;
+}
+
+.ibc-body {
+  display: flex;
+  gap: 18px;
+  padding: 18px 22px 20px;
+  overflow: auto;
+}
+
+/* 文字徽章（無立繪 fallback） */
+.ibc-badge {
+  flex: none;
+  width: 132px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  padding: 18px 10px;
+  background: #081920;
+  border: 1px dashed #cda97666;
+  align-self: start;
+}
+
+.ibc-badge-char {
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #e9c98b;
+  border-radius: 50%;
+  color: #e9c98b;
+  font-size: 30px;
+  font-weight: 900;
+  background: #10303b;
+}
+
+.ibc-badge-title {
+  color: #dcbf8c;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.ibc-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.ibc-bubble {
+  margin: 0;
+  padding: 12px 14px;
+  background: #10303b;
+  border-left: 3px solid #e9c98b;
+  line-height: 1.9;
+}
+
+.ibc-brief-label {
+  margin: 14px 0 6px;
+  color: #dcbf8c;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 2px;
+}
+
+.ibc-brief {
+  margin: 0;
+  color: #cfe0d8;
+  line-height: 1.8;
+}
+
+.ibc-tier {
+  display: inline-block;
+  margin: 0 0 10px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  border: 1px solid;
+}
+
+.ibc-tier-full {
+  color: #9fdca8;
+  border-color: #9fdca866;
+}
+
+.ibc-tier-partial {
+  color: #e9c98b;
+  border-color: #e9c98b66;
+}
+
+.ibc-tier-low {
+  color: #e8a08c;
+  border-color: #e8a08c66;
+}
+
+.ibc-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.ibc-btn {
+  border: 1px solid #cda97666;
+  background: transparent;
+  color: #f4eee2;
+  padding: 8px 16px;
+  font-weight: 700;
+}
+
+.ibc-btn:hover {
+  border-color: #e9c98b;
+  color: #e9c98b;
+}
+
+.ibc-btn-primary {
+  background: #e9c98b;
+  border-color: #e9c98b;
+  color: #081920;
+}
+
+.ibc-btn-primary:hover {
+  background: #f2d9a6;
+  color: #081920;
+}
