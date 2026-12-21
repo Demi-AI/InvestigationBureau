@@ -1,11 +1,11 @@
 # 幻覺調查局｜TypeScript 互動原型
 
- TypeScript＋Vite 專案（全部 .ts，無 .js 原始碼）。
+ React＋TypeScript＋Vite 專案（功能全部 .tsx、樣式 .css、無 .js）。
 
 ```
 npm run dev     # 開發模式（Vite，埠 4278，/api 代理到 4277）
 npm start       # 建置並啟動正式版（node server/server.ts，埠 4277）
-npm test        # 全部測試（node --test，Node 24 直接跑 TS）
+npm test        # 全部測試（tsx --test，24 項）
 ```
 
 開啟 http://127.0.0.1:4277/。
