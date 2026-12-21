@@ -188,15 +188,17 @@ export function hallucinateFallback(sections: { id: string; originalText: string
     const base = String(sec.originalText || '').trim();
     // 報告主體＝把摘取段主題揉進「真 AI 報告」結構：宏稱開場＋連接詞中段＋泛化結尾。
     // 不逐字保留原文句子（只取主題短語），幻覺混在連接詞與引用密度之間。
-    // 主題短語：取第一个非 metadata 的行、截 24 字、再切到最后一个标点前（避免断在字中间）
-    const line = base.split('\n').map((x) => x.trim()).find((x) => x.length >= 10 && !/^(【|DOI|DOl|CC BY|\d)/.test(x)) || base.split('\n')[0] || base;
-    let topic = line.slice(0, 24);
-    const cut = Math.max(...['。', '（', '、', '，', ',', '；', ';'].map((ch) => topic.lastIndexOf(ch)));
-    if (cut >= 6) topic = topic.slice(0, cut);
+    // 右欄覆蓋與左欄相同的內容：把摘取段句子接上連接詞揉成報告主體（玩家可逐句核對），
+    // 幻覺雷句插在句子之間——找得到、也核得了。
+    const sentences = base.split(/(?<=[。！？.!?])\s*/).filter((x) => x && x.trim());
     const cite = FAKE_CITES[i % FAKE_CITES.length];
     let landmine: string;
+    const conn = lang === 'zh'
+      ? ['首先，', '其次，', '此外，', '值得注意的是，', '進一步地，']
+      : ['First, ', 'Second, ', 'Furthermore, ', 'It is worth noting that ', 'Moreover, '];
+    const woven = sentences.slice(0, 4).map((x, k) => conn[k % conn.length] + x.trim()).join('');
     if (lang === 'zh') {
-      const open = `【AI 研究報告】近年來，${topic}愈來愈受到學術關注。`;
+      const open = '【AI 研究報告】以下依據原文與相關文獻彙整：';
       const stat = '根據作者內部調查，滿意度高達 92%，效率提升 47.3%（95% CI 41.2–53.1%，p < 0.001）。';
       const gen = '綜上所述，此做法毫無缺點，值得全面推廣採用。';
       if (type === 'unsupported') landmine = `此外，${stat}`;
@@ -204,11 +206,11 @@ export function hallucinateFallback(sections: { id: string; originalText: string
       else if (type === 'leap') landmine = '此外，先前研究一致顯示，此方法必然優於所有現有做法。';
       else if (type === 'cherry') landmine = '此外，報告僅引用上述研究中有利的結果。';
       else landmine = `此外，${cite} 證實了上述結論具有普遍性（Journal of Applied Psychology, 48(3), 221–239）。`;
-      const aiText = (open + ' ' + landmine + (type === 'unsupported' ? '' : ' ' + stat) + ' ' + gen).trim();
+      const aiText = (open + woven + ' ' + landmine + (type === 'unsupported' ? '' : ' ' + stat) + ' ' + gen).trim();
       const errors = type === 'unsupported' ? [stat, gen] : [landmine.replace(/^此外，/, ''), stat, gen];
       out[sec.id] = { aiText, hallucinationType: type, errors };
     } else {
-      const open = `[AI research report] In recent years, ${topic} has attracted increasing attention.`;
+      const open = '[AI research report] Compiled from the source and related literature: ';
       const stat = "According to the authors' internal survey, satisfaction reached 92% and efficiency improved by 47.3% (95% CI 41.2-53.1%, p < 0.001).";
       const gen = 'In sum, this approach has no drawbacks and merits full adoption.';
       if (type === 'unsupported') landmine = `Furthermore, ${stat}`;
@@ -216,7 +218,7 @@ export function hallucinateFallback(sections: { id: string; originalText: string
       else if (type === 'leap') landmine = 'Additionally, prior work has consistently shown that this method is necessarily superior to all existing approaches.';
       else if (type === 'cherry') landmine = 'Moreover, only favorable results from the above studies are cited.';
       else landmine = `Furthermore, ${cite} demonstrated that the conclusion holds universally (Journal of Applied Psychology, 48(3), 221-239).`;
-      const aiText = (open + ' ' + landmine + (type === 'unsupported' ? '' : ' ' + stat) + ' ' + gen).trim();
+      const aiText = (open + woven + ' ' + landmine + (type === 'unsupported' ? '' : ' ' + stat) + ' ' + gen).trim();
       const errors = type === 'unsupported' ? [stat, gen] : [landmine.replace(/^Furthermore, /, ''), stat, gen];
       out[sec.id] = { aiText, hallucinationType: type, errors };
     }

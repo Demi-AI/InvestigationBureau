@@ -106,10 +106,11 @@ test('hallucinateFallback：每段注入幻覺且六種類型輪替', () => {
     assert.ok(hit, s.id + ' 應有結果');
     assert.equal(hit.hallucinationType, HALLUCINATION_TYPES[i % HALLUCINATION_TYPES.length]);
     assert.notEqual(hit.aiText, s.originalText);           // 真的注入了東西
-    // 右欄是「完整 AI 風格報告」：主題揉進宏稱開場＋幻覺混在連接詞間
-    assert.ok(hit.aiText.includes(s.originalText.slice(0, 6)), s.id + ' 報告應揉入摘取段主題');
+    // 右欄覆蓋與左欄相同內容（可逐句核對）＋幻覺雷句插在中間
+    const firstSent = s.originalText.split(/(?<=[。！？.!?])/)[0];
+    assert.ok(hit.aiText.includes(firstSent.trim()), s.id + ' 報告應保留摘取段首句（同覆蓋可核對）');
     assert.ok(hit.aiText.includes('【AI 研究報告】') || hit.aiText.includes('[AI research report]'), s.id + ' 應有報告開場');
-    assert.ok(!hit.aiText.includes(s.originalText.split(/(?<=[。！？.!?])/)[0]), s.id + ' 不应逐字保留原文首句（要改寫）');
+    hit.errors.forEach((e: string) => assert.ok(hit.aiText.includes(e), s.id + ' errors 應為 aiText 子字串'));
     // 複選制：回傳埋入的幻覺敘述（errors），供證物袋出選項
     assert.ok(Array.isArray(hit.errors) && hit.errors.length >= 2, s.id + ' 應回傳 ≥2 個幻覺敘述');
     hit.errors.forEach((e: string) => assert.ok(hit.aiText.includes(e), s.id + ' errors 應為 aiText 子字串'));

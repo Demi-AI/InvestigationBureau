@@ -201,12 +201,12 @@ async function paperHallucinate(req:IncomingMessage,res:ServerResponse):Promise<
         '改寫要求：用教材般簡單明瞭的口吻改寫摘取段；每段嵌入 2–3 處幻覺（對應上述類型），措辭呼應教材用詞；並回傳 errors＝你埋入的幻覺敘述原文陣列。',
       ].join('\n');
       const sys=await loadTool('hallucinator')+'\n\n'+teachRef;
-      const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({lang,sections:sections.list.map(({id,index,title,originalText})=>({id,index,title,originalText}))})}],{maxTokens:8000,temperature:0.9,timeoutMs:35000});
+      const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({lang,sections:sections.list.map(({id,index,title,originalText})=>({id,index,title,originalText}))})}],{maxTokens:8000,temperature:0.9,timeoutMs:60000});
       accept(parseJsonLoose(out));
       // 缺漏段落再試一輪（只送缺的、較短超時），避免整批重送又被推理模型吃光 token
       const missing=sections.list.filter((s:any)=>!aiMap[String(s.id)]);
       if(missing.length&&Object.keys(aiMap).length){
-        const out2=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({lang,sections:missing.map(({id,index,title,originalText})=>({id,index,title,originalText}))})}],{maxTokens:4000,temperature:0.9,timeoutMs:15000});
+        const out2=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({lang,sections:missing.map(({id,index,title,originalText})=>({id,index,title,originalText}))})}],{maxTokens:4000,temperature:0.9,timeoutMs:30000});
         accept(parseJsonLoose(out2));
       }
       noteModelOk();
