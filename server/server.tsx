@@ -19,6 +19,17 @@ import {toTraditional} from './simp2trad.tsx';
 async function loadEnv():Promise<void>{try{const t=await readFile(resolve(process.cwd(),'.env'),'utf8');for(const line of t.split('\n')){const m=line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)\s*$/);if(m&&!(m[1]in process.env))process.env[m[1]]=m[2].replace(/^["']|["']$/g,'')}}catch{}}
 await loadEnv();
 
+// 啟動探測：模型目前不可用時直接開熔斷，讓第一次上傳也不必空等模型逾時；
+// 探測成功則熔斷保持關閉（模型可用時照常走模型）。
+(async () => {
+  try {
+    await chatCompletion([{ role: 'user', content: 'ping' }], { maxTokens: 16, temperature: 0, timeoutMs: 12000 });
+    noteModelOk();
+  } catch {
+    noteModelFail('startup-probe');
+  }
+})();
+
 const root=process.cwd(),port=Number(process.env.PORT||4277);
 const distDir=resolve(root,'dist');
 const endpoint=process.env.LLM_ENDPOINT||'',model=process.env.LLM_MODEL||'',apiKey=process.env.LLM_API_KEY||'';
@@ -83,6 +94,7 @@ async function paperSections(req:IncomingMessage,res:ServerResponse):Promise<voi
       if(strong/text.length<0.5){sendJson(res,400,{error:'內容無法判讀（可能是掃描檔或二進位檔案），請改傳純文字論文（.txt／.md）'});return}
     }
     try{
+      if(modelCircuitOpen())throw new Error('circuit-open');
       const sys=await loadTool('paper-reader');
       const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:'請切分以下論文：\n\n'+text.slice(0,120000)}],{maxTokens:3000,temperature:0.3,timeoutMs:30000});
       const data=parseJsonLoose(out);
@@ -110,8 +122,9 @@ async function paperSections(req:IncomingMessage,res:ServerResponse):Promise<voi
       }
       console.log('[paper-sections] finalSections=',sections.length);
       const lang=data?.lang==='en'?'en':(data?.lang==='zh'?'zh':detectLang(text));
+      noteModelOk();
       sendJson(res,200,{title:String(data?.title||'').trim()||'未命名論文',lang,sections,source:'model'});return;
-    }catch(e){logModelIssue('paper-sections',e)}
+    }catch(e){logModelIssue('paper-sections',e);noteModelFail('paper-sections',e&&e.message)}
     {const fb=segmentFallback(text);console.log('[paper-sections] fallback textLen=',text.length,'sections=',fb.sections.length);sendJson(res,200,{...fb,source:'fallback'});}
   }catch(e:any){if(/too large/.test(e.message))sendJson(res,413,{error:'請求過大'});else if(/JSON|Unexpected/.test(String(e)))sendJson(res,400,{error:'請求格式錯誤'});else sendJson(res,502,{error:e.message})}
 }
@@ -135,6 +148,7 @@ async function paperHallucinate(req:IncomingMessage,res:ServerResponse):Promise<
       }
     };
     try{
+      if(modelCircuitOpen())throw new Error('circuit-open');
       const sys=await loadTool('hallucinator');
       const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({lang,sections:sections.list.map(({id,index,title,originalText})=>({id,index,title,originalText}))})}],{maxTokens:8000,temperature:0.9,timeoutMs:35000});
       accept(parseJsonLoose(out));
@@ -144,7 +158,8 @@ async function paperHallucinate(req:IncomingMessage,res:ServerResponse):Promise<
         const out2=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({lang,sections:missing.map(({id,index,title,originalText})=>({id,index,title,originalText}))})}],{maxTokens:4000,temperature:0.9,timeoutMs:15000});
         accept(parseJsonLoose(out2));
       }
-    }catch(e){logModelIssue('paper-hallucinate',e)}
+      noteModelOk();
+    }catch(e){logModelIssue('paper-hallucinate',e);noteModelFail('paper-hallucinate',e&&e.message)}
     // 缺漏或無效的段落個別補 fallback；整份失敗時 aiMap 為空、全部走 fallback。
     const fb=hallucinateFallback(sections.list.map(({id,originalText})=>({id,originalText})),lang);
     const out=sections.list.map((s:any)=>{
@@ -166,6 +181,7 @@ async function paperEvidence(req:IncomingMessage,res:ServerResponse):Promise<voi
     const lang=sections.lang;
     let evMap:Record<string,{question:string;options:any[];explain:string}>={};
     try{
+      if(modelCircuitOpen())throw new Error('circuit-open');
       const sys=await loadTool('evidence-maker');
       const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({lang,sections:sections.list})}],{maxTokens:3000,temperature:0.5,timeoutMs:30000});
       const data=parseJsonLoose(out);
@@ -175,7 +191,7 @@ async function paperEvidence(req:IncomingMessage,res:ServerResponse):Promise<voi
         // 恰好 4 個選項、恰好 1 個 correct 才收；否則這段改走 fallback。
         if(id&&question&&explain&&options.length===4&&options.filter(o=>o.correct).length===1)evMap[id]={question,options,explain};
       }
-    }catch(e){logModelIssue('paper-evidence',e)}
+    }catch(e){logModelIssue('paper-evidence',e);noteModelFail('paper-evidence',e&&e.message)}
     const fb=evidenceFallback(sections.list.map((s:any)=>({id:s.id,hallucinationType:s.hallucinationType||''})),lang);
     const out=sections.list.map((s:any)=>({...s,evidence:evMap[s.id]||fb[s.id]}));
     const allModel=sections.list.every((s:any)=>evMap[s.id]);
@@ -207,13 +223,15 @@ async function interviewWrong(req:IncomingMessage,res:ServerResponse):Promise<vo
       wrongSummary=summaryCache.get(key)||'';
       if(!wrongSummary){
         try{
+          if(modelCircuitOpen())throw new Error('circuit-open');
           const sysSum=await loadTool('wrong-summarizer');
           wrongSummary=await chatCompletion([{role:'system',content:sysSum},{role:'user',content:JSON.stringify({paperTitle,wrongItems:pending})}],{maxTokens:800,temperature:0.3,timeoutMs:30000});
           if(wrongSummary.trim())summaryCache.set(key,wrongSummary.trim());
-        }catch(e){logModelIssue('wrong-summarizer',e)}
+        }catch(e){logModelIssue('wrong-summarizer',e);noteModelFail('wrong-summarizer',e&&e.message)}
       }
     }
     try{
+      if(modelCircuitOpen())throw new Error('circuit-open');
       const sys=await loadTool('interviewer');
       const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({paperTitle,wrongItems,speaker,history,wrongSummary})}],{maxTokens:1200,temperature:0.6,timeoutMs:30000});
       const data=parseJsonLoose(out);
@@ -224,12 +242,26 @@ async function interviewWrong(req:IncomingMessage,res:ServerResponse):Promise<vo
         sendJson(res,200,{speaker,question,retryOptions,correctOptionId,done:data?.done===true,sectionId:String(target.sectionId||''),source:'model'});
         return;
       }
-    }catch(e){logModelIssue('interview-wrong',e)}
+    }catch(e){logModelIssue('interview-wrong',e);noteModelFail('interview-wrong',e&&e.message)}
     // 本地備援：用 wrongItems 第一段組一個追問
     const q=`你在「${String(target.title||'')}」那段選了「${String(target.chosenText||'')}」——回到原文，那個出處或數字，真的支持這個結論嗎？`;
     const opts=[{id:'r1',text:String(target.chosenText||'玩家原選')},{id:'r2',text:String(target.correctText||'正確判讀')}];
     sendJson(res,200,{speaker,question:q,retryOptions:opts,correctOptionId:'r2',done:false,sectionId:String(target.sectionId||''),source:'fallback'});
   }catch(e:any){if(/too large/.test(e.message))sendJson(res,413,{error:'請求過大'});else if(/JSON|Unexpected/.test(String(e)))sendJson(res,400,{error:'請求格式錯誤'});else sendJson(res,502,{error:e.message})}
+}
+
+// ---- 模型健康熔斷 ----
+// 模型不穩時（hang／回空內容／格式錯），每個端點都要空等 20–35 秒才落 fallback。
+// 任何一次失敗 → 斷路 120 秒直接走 fallback（同一個上傳的後續端點也省掉空等）；期間任何一次成功即重置（自動探測恢復）。
+// 內容正確性不受影響：fallback 模板的產出本來就經過驗證。
+let modelFailStreak=0;
+let modelDownUntil=0;
+function modelCircuitOpen():boolean{return Date.now()<modelDownUntil}
+function noteModelOk():void{modelFailStreak=0}
+function noteModelFail(tag:string,msg?:string):void{
+  if(/circuit/.test(String(msg||'')))return;
+  modelFailStreak++;
+  if(modelFailStreak>=1)modelDownUntil=Date.now()+120000;
 }
 
 // ---- macOS Vision OCR（server/ocr-pdf.swift）----
