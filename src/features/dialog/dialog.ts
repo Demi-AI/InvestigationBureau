@@ -1,21 +1,22 @@
-// 幻覺調查局 — NPC 訪談對話系統（dialog.ts）
+// 幻覺調查局 — NPC 訪談對話系統（dialog.ts，純資料模組）
 // 立繪對話 modal：林教官、檔案管理員、學生、教師。
-// API：window.IBDialog = { open(npcId), close(), isOpen() }
-// 事件：監聽 'ib:talk'（detail={npc}）自動開啟；監聽 'ib:case-start'（detail={level}）同步案件；
-//       派發 'ib:interview'（detail={npc, questionId}）於首次答完一題時。
+// 本檔只保留角色腳本資料與型別；UI（DOM／事件監聽／window.IBDialog 註冊）已移至
+// DialogPanel.tsx（React 元件），事件契約零改變：
+//   監聽 'ib:talk'（detail={npc}）自動開啟；監聽 'ib:case-start'（detail={level}）同步案件；
+//   派發 'ib:interview'（detail={npc, questionId}）於首次答完一題時。
 // 腳本內容嚴格依案件事實，不含捏造數字。
 
 import type { NpcId } from '../../types.ts';
 
 /** 單題腳本：id＝題目唯一識別、q＝問題文字、a＝回答文字 */
-interface ScriptItem {
+export interface ScriptItem {
   id: string;
   q: string;
   a: string;
 }
 
 /** 單一角腳本：含立繪路徑（可為 null）與各案件題庫 */
-interface NpcScript {
+export interface NpcScript {
   name: string;
   title: string;
   char: string;
@@ -143,7 +144,7 @@ export const IB_SCRIPTS: Record<string, NpcScript> = {
         {
           id: 'stu-1-3',
           q: '試辦有記錄學期成績嗎？',
-          a: '沒有。四週裡沒有蒐集學期成績，也沒有對照班級可以比較，所以成績有沒有 Giải 變化，我們其實不知道。',
+          a: '沒有。四週裡沒有蒐集學期成績，也沒有對照班級可以比較，所以成績有沒有變化，我們其實不知道。',
         },
       ],
       1: [
@@ -210,233 +211,3 @@ export const IB_SCRIPTS: Record<string, NpcScript> = {
 };
 
 export const IB_NPCS = Object.keys(IB_SCRIPTS) as NpcId[];
-
-// ---------- 瀏覽器環境：DOM 建立與互動 ----------
-const STORE_ANSWERS = 'hbi-interviews-v1';
-const STORE_STATE = 'hbi-v3';
-
-function readJSON(key: string): any {
-  try {
-    return JSON.parse(localStorage.getItem(key));
-  } catch {
-    return null;
-  }
-}
-
-function currentLevel(): number {
-  const s = readJSON(STORE_STATE);
-  const lv = s && typeof s.level === 'number' ? s.level : 0;
-  return lv === 1 ? 1 : 0;
-}
-
-function loadAnswers(): Record<string, Record<string, boolean>> {
-  const a = readJSON(STORE_ANSWERS);
-  return a && typeof a === 'object' ? a : {};
-}
-
-function saveAnswers(data: Record<string, Record<string, boolean>>) {
-  try {
-    localStorage.setItem(STORE_ANSWERS, JSON.stringify(data));
-  } catch {
-    /* 儲存失敗不影響對話 */
-  }
-}
-
-if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-  // activeQ 目前選中的題目 id（原本執行期才補掛，這裡顯式初始化，行為不變）
-  const dom: { root: HTMLElement | null; current: string | null; activeQ: string | null } = {
-    root: null,
-    current: null,
-    activeQ: null,
-  };
-
-  function questionsFor(npcId: string, level: number): ScriptItem[] {
-    const npc = IB_SCRIPTS[npcId];
-    if (!npc) return [];
-    return npc.levels[level] || [];
-  }
-
-  function buildPortrait(npc: NpcScript): HTMLElement {
-    const wrap = document.createElement('div');
-    wrap.className = 'ibd-portrait';
-    const fallback = (): void => {
-      wrap.textContent = '';
-      const badge = document.createElement('div');
-      badge.className = 'ibd-portrait-fallback';
-      badge.textContent = npc.char;
-      const title = document.createElement('small');
-      title.className = 'ibd-portrait-title';
-      title.textContent = npc.title;
-      wrap.append(badge, title);
-    };
-    const candidates = [];
-    if (npc.portrait) {
-      if (npc.portrait.full) candidates.push(npc.portrait.full);
-      if (npc.portrait.head) candidates.push(npc.portrait.head);
-    }
-    if (!candidates.length) {
-      fallback();
-      return wrap;
-    }
-    let i = 0;
-    const tryNext = () => {
-      if (i >= candidates.length) {
-        fallback();
-        return;
-      }
-      const img = document.createElement('img');
-      img.className = 'ibd-portrait-img';
-      img.alt = npc.name;
-      img.src = candidates[i++];
-      img.addEventListener('error', () => {
-        img.remove();
-        tryNext();
-      });
-      wrap.appendChild(img);
-    };
-    tryNext();
-    return wrap;
-  }
-
-  function render(npcId: string) {
-    const npc = IB_SCRIPTS[npcId];
-    const level = currentLevel();
-    const root = dom.root;
-    root.textContent = '';
-
-    const answers = loadAnswers();
-    const answered = (answers[npcId] && answers[npcId][dom.activeQ]) || false;
-
-    // 頂部：角色名＋關閉
-    const top = document.createElement('div');
-    top.className = 'ibd-top';
-    const nameBox = document.createElement('div');
-    const kicker = document.createElement('small');
-    kicker.textContent = npc.title;
-    const name = document.createElement('h2');
-    name.className = 'ibd-name';
-    name.textContent = npc.name;
-    nameBox.append(kicker, name);
-    const closeBtn = document.createElement('button');
-    closeBtn.className = 'ibd-close';
-    closeBtn.setAttribute('aria-label', '關閉對話');
-    closeBtn.textContent = '×';
-    closeBtn.addEventListener('click', () => close());
-    top.append(nameBox, closeBtn);
-
-    // 主體：立繪＋對話
-    const body = document.createElement('div');
-    body.className = 'ibd-body';
-    if (npcId === 'archivist') body.classList.add('ibd-archivist');
-    body.appendChild(buildPortrait(npc));
-
-    const text = document.createElement('div');
-    text.className = 'ibd-text';
-    const bubble = document.createElement('p');
-    bubble.className = 'ibd-bubble';
-    text.appendChild(bubble);
-    body.appendChild(text);
-
-    // 問題選單
-    const menu = document.createElement('div');
-    menu.className = 'ibd-questions';
-    const label = document.createElement('div');
-    label.className = 'ibd-q-label';
-    label.textContent = dom.activeQ ? '繼續提問' : '選擇一個問題';
-    menu.appendChild(label);
-
-    const showAnswer = (item: ScriptItem) => {
-      bubble.textContent = item.a;
-      const all = loadAnswers();
-      if (!all[npcId]) all[npcId] = {};
-      const firstTime = !all[npcId][item.id];
-      all[npcId][item.id] = true;
-      saveAnswers(all);
-      if (firstTime) {
-        window.dispatchEvent(
-          new CustomEvent('ib:interview', { detail: { npc: npcId, questionId: item.id } }),
-        );
-      }
-      renderQuestions();
-    };
-
-    const renderQuestions = () => {
-      menu.querySelectorAll('.ibd-q').forEach((n) => n.remove());
-      questionsFor(npcId, level).forEach((item) => {
-        const done = (answers[npcId] && answers[npcId][item.id]) || item.id === dom.activeQ;
-        const btn = document.createElement('button');
-        btn.className = 'ibd-q' + (item.id === dom.activeQ ? ' ibd-q-active' : '');
-        btn.textContent = item.q;
-        btn.addEventListener('click', () => {
-          dom.activeQ = item.id;
-          showAnswer(item);
-        });
-        if (done) btn.classList.add('ibd-q-done');
-        menu.appendChild(btn);
-      });
-    };
-
-    bubble.textContent = '有什麼想問的？問吧。';
-    if (dom.activeQ) {
-      const item = questionsFor(npcId, level).find((x) => x.id === dom.activeQ);
-      if (item) bubble.textContent = item.a;
-    }
-    renderQuestions();
-
-    root.append(top, body, menu);
-  }
-
-  function open(npcId: string) {
-    if (!IB_SCRIPTS[npcId]) return;
-    close();
-    dom.current = npcId;
-    dom.activeQ = null;
-    const root = document.createElement('div');
-    root.className = 'ibd-root';
-    root.setAttribute('role', 'dialog');
-    root.setAttribute('aria-modal', 'true');
-    root.setAttribute('aria-label', `${IB_SCRIPTS[npcId].name}的訪談`);
-    const shade = document.createElement('div');
-    shade.className = 'ibd-shade';
-    shade.addEventListener('click', () => close());
-    const panel = document.createElement('section');
-    panel.className = 'ibd-panel';
-    root.append(shade, panel);
-    dom.root = panel;
-    document.body.appendChild(root);
-    render(npcId);
-  }
-
-  function close() {
-    if (dom.root) {
-      dom.root.parentElement?.remove();
-      dom.root = null;
-      dom.current = null;
-      dom.activeQ = null;
-    }
-  }
-
-  function isOpen() {
-    return !!dom.root;
-  }
-
-  window.addEventListener('ib:talk', (e: Event) => {
-    const npc = e && (e as CustomEvent).detail && (e as CustomEvent).detail.npc;
-    if (npc && IB_SCRIPTS[npc]) open(npc);
-  });
-
-  window.addEventListener('ib:case-start', (e: Event) => {
-    const lv = e && (e as CustomEvent).detail && (e as CustomEvent).detail.level;
-    if (typeof lv !== 'number') return;
-    if (dom.current && dom.root) {
-      dom.activeQ = null;
-      render(dom.current);
-    }
-  });
-
-  document.addEventListener('keydown', (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && isOpen()) close();
-  });
-
-  window.IBDialog = { open, close, isOpen };
-}
