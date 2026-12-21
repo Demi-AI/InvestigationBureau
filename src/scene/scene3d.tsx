@@ -1403,14 +1403,10 @@ export function createScene3D() {
     // 熱點的世界座標投影到熒幕客戶座標（給手指指引指 3D 熱點用）
     hotspotScreenPos: (id: string) => {
       try {
+        // 只认当前房间实际存在的 mesh；别房间的热点回 null（手指不会隔空乱指）
         const mesh = hotMeshes.find((m) => m.userData.hotspot?.id === id);
-        let pos: any = null;
-        if (mesh) pos = mesh.getWorldPosition(new THREE.Vector3());
-        else {
-          const spot = IB_SCENES3D.flatMap((sc) => sc.hotspots).find((h) => h.id === id);
-          if (spot) pos = new THREE.Vector3(spot.pos[0], spot.pos[1], spot.pos[2]);
-        }
-        if (!pos) return null;
+        if (!mesh) return null;
+        const pos = mesh.getWorldPosition(new THREE.Vector3());
         const v = pos.clone().project(camera);
         const rect = renderer.domElement.getBoundingClientRect();
         return {

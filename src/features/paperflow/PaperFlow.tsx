@@ -44,6 +44,8 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
   // classroom／library：玩家是否已「走到定點」（監聽場景事件或按按钮模擬）
   const [atBoard, setAtBoard] = useState(false);
   const [atComputer, setAtComputer] = useState(false);
+  // 当前场景 id：手指指引要随场景切换重算投影
+  const [sceneId, setSceneId] = useState('hub');
   // 視窗開關
   const [showBoard, setShowBoard] = useState(false);
   const [showResult, setShowResult] = useState(false);
@@ -58,6 +60,7 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
       const scene = String((e as CustomEvent).detail?.scene || '');
       if (scene === 'classroom' || scene === 'school') setAtBoard(true);
       if (scene === 'archive') setAtComputer(true);
+      setSceneId(scene);
     };
     window.addEventListener('ib:scene-change', onScene);
     return () => window.removeEventListener('ib:scene-change', onScene);
@@ -104,10 +107,12 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
   }, [step, atComputer]);
 
   // 指引系統：每一步用手指指標指向要點的元素＋右下角小提醒視窗（文案照腳本）。
+  // 手指是「持續跟隨」的：每 500ms 重算 3D 熱點投影＋场景切换时重定位，
+  // 目標不可見时收起——換场景後不會再看到手停舊位置。
   useEffect(() => {
     const g = (window as any).IBGuide;
     if (!g) return;
-    const t = setTimeout(() => {
+    const apply = () => {
       const eng = (window as any).IBScene3D;
       // 3D 熱點→熒screen 座標（手指直接指在熱點上）
       const spotPt = (id: string) => {
@@ -128,7 +133,8 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
         } else {
           const p = spotPt('blackboard');
           if (p) g.pointAt(p, { hint: '請走到黑板前，點擊黑板開始逐段核對', placement: 'bottom', pulse: true });
-          else g.pointAt('#ibpf-blackboard-btn', { hint: '請走到黑板前，點擊黑板開始逐段核對', placement: 'top', pulse: true });
+          else if (document.querySelector('#ibpf-blackboard-btn')) g.pointAt('#ibpf-blackboard-btn', { hint: '請走到黑板前，點擊黑板開始逐段核對', placement: 'top', pulse: true });
+          else g.hint('請走到黑板前，點擊黑板開始逐段核對');
         }
       } else if (step === 'blackboard') {
         g.hint('比對黑板左右兩欄：左邊原文、右邊 AI 幻覺版。證物袋為複選，勾出所有錯誤敘述後送出。');
@@ -147,9 +153,11 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
       } else if (step === 'done') {
         g.hide();
       }
-    }, 90);
-    return () => clearTimeout(t);
-  }, [step, atBoard, atComputer]);
+    };
+    const t = setTimeout(apply, 90);
+    const iv = window.setInterval(apply, 500);
+    return () => { clearTimeout(t); clearInterval(iv); };
+  }, [step, atBoard, atComputer, sceneId]);
 
   // 進度暫存：派發 'ib:flow-state' 供 App 在卸載期間保存
   useEffect(() => {
