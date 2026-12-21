@@ -31,8 +31,9 @@ const endpoint=process.env.LLM_ENDPOINT||'',model=process.env.LLM_MODEL||'',apiK
     // 探測也要給够 token：推理型模型会把小 maxTokens 全烧在内部推理回空内容
     await chatCompletion([{ role: 'user', content: 'ping' }], { maxTokens: 512, temperature: 0, timeoutMs: 15000 });
     noteModelOk();
-  } catch {
-    noteModelFail('startup-probe');
+  } catch (e) {
+    // 探測失敗不計熔斷（模型瞬時空回不該封鎖整個 server）；只記錄
+    logModelIssue('startup-probe', e);
   }
 })();
 
@@ -134,7 +135,7 @@ async function paperSections(req:IncomingMessage,res:ServerResponse):Promise<voi
     try{
       if(modelCircuitOpen())throw new Error('circuit-open');
       const sys=await loadTool('paper-reader');
-      const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:'請切分以下論文：\n\n'+text.slice(0,120000)}],{maxTokens:3000,temperature:0.3,timeoutMs:30000});
+      const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:'請切分以下論文：\n\n'+text.slice(0,120000)}],{maxTokens:6000,temperature:0.3,timeoutMs:60000});
       const data=parseJsonLoose(out);
       const raw=Array.isArray(data?.sections)?data.sections:[];
       let sections=raw.map((s:any,i:number)=>({id:'sec-'+(i+1),index:i+1,title:String(s?.title||'').trim()||('段落 '+(i+1)),originalText:String(s?.originalText||'')})).filter((s:any)=>s.originalText.trim());
@@ -249,7 +250,7 @@ async function paperEvidence(req:IncomingMessage,res:ServerResponse):Promise<voi
     try{
       if(modelCircuitOpen())throw new Error('circuit-open');
       const sys=await loadTool('evidence-maker');
-      const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({lang,sections:sections.list})}],{maxTokens:3000,temperature:0.5,timeoutMs:30000});
+      const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({lang,sections:sections.list})}],{maxTokens:5000,temperature:0.5,timeoutMs:45000});
       const data=parseJsonLoose(out);
       for(const s of Array.isArray(data?.evidences)?data.evidences:[]){
         const id=String(s?.sectionId||'');const question=String(s?.question||'').trim();const explain=String(s?.explain||'').trim();
@@ -332,7 +333,8 @@ function noteModelOk():void{modelFailStreak=0}
 function noteModelFail(tag:string,msg?:string):void{
   if(/circuit/.test(String(msg||'')))return;
   modelFailStreak++;
-  if(modelFailStreak>=1)modelDownUntil=Date.now()+120000;
+  // 連續 2 次失敗才斷路 60s：單次空回只讓該端點走 fallback，不封鎖整個 server
+  if(modelFailStreak>=2)modelDownUntil=Date.now()+60000;
 }
 
 // ---- 端到端回應快取（同一份輸入秒回，穩定不受模型狀態影響）----
