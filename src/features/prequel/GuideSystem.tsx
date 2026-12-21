@@ -69,12 +69,12 @@ export default function GuideSystem() {
     const unsubscribe = engine.subscribe(setState);
     const api: IBGuideApi = {
       pointAt: (input, opts) => {
-        if (opts && opts.hint && suppressed()) engine.pointAt(input, { ...opts, hint: undefined });
-        else engine.pointAt(input, opts);
+        if (opts && opts.hint && suppressed()) return engine.pointAt(input, { ...opts, hint: undefined });
+        return engine.pointAt(input, opts);
       },
-      hint: (text) => { if (!suppressed()) engine.hint(text); },
+      hint: (text) => (suppressed() ? false : engine.hint(text)),
       hide: () => engine.hide(),
-      next: (text) => { if (!suppressed()) engine.next(text); }
+      next: (text) => (suppressed() ? false : engine.next(text))
     };
     window.IBGuide = api;
     return () => {
