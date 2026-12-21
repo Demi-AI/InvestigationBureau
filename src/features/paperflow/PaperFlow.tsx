@@ -141,7 +141,6 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
         } else {
           const p = spotPt('blackboard');
           if (p) g.pointAt(p, { hint: '請走到黑板前，點擊黑板開始逐段核對', placement: 'bottom', pulse: true, id: 'blackboard' });
-          else if (document.querySelector('#ibpf-blackboard-btn')) g.pointAt('#ibpf-blackboard-btn', { hint: '請走到黑板前，點擊黑板開始逐段核對', placement: 'top', pulse: true });
           else g.hint('請走到黑板前，點擊黑板開始逐段核對');
         }
       } else if (step === 'blackboard') {
@@ -309,9 +308,9 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
               前往教室，走到黑板前 →（請點上方「教室」頁簽）
             </div>
           ) : (
-            <button type="button" id="ibpf-blackboard-btn" className="ibpf-primary" onClick={() => { setStep('blackboard'); setShowBoard(true); }}>
-              點黑板，開始逐段核對 →
-            </button>
+            <div className="ibpf-primary ibpf-hint-static" aria-disabled="true">
+              點黑板，開始逐段核對 →（請點場景中的黑板）
+            </div>
           )}
         </div>
       )}
