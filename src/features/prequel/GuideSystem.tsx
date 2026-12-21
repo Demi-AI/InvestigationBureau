@@ -9,7 +9,7 @@
 //   window.IBGuide.hide()                          // 全部隱藏
 // 另匯出 useGuide() hook：元件內直接拿同一組 API（未掛載 GuideSystem 時退回獨立引擎）。
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createGuideEngine, type GuideEngine, type GuideState, type IBGuideApi } from './guide-logic.ts';
 import './prequel.css';
 
@@ -60,14 +60,21 @@ export default function GuideSystem() {
   const [state, setState] = useState<GuideState>(() => engine.getState());
   const [fingerPos, setFingerPos] = useState<FingerPos | null>(null);
 
+  // 按 × 後 15 秒內不再重彈提示盒（手指仍顯示）——跟隨 interval 不會让 × 失效
+  const suppressUntil = useRef(0);
+  const suppressed = () => Date.now() < suppressUntil.current;
+
   // 訂閱狀態機 + 註冊 window.IBGuide。
   useEffect(() => {
     const unsubscribe = engine.subscribe(setState);
     const api: IBGuideApi = {
-      pointAt: (input, opts) => engine.pointAt(input, opts),
-      hint: (text) => engine.hint(text),
+      pointAt: (input, opts) => {
+        if (opts && opts.hint && suppressed()) engine.pointAt(input, { ...opts, hint: undefined });
+        else engine.pointAt(input, opts);
+      },
+      hint: (text) => { if (!suppressed()) engine.hint(text); },
       hide: () => engine.hide(),
-      next: (text) => engine.next(text)
+      next: (text) => { if (!suppressed()) engine.next(text); }
     };
     window.IBGuide = api;
     return () => {
@@ -109,7 +116,7 @@ export default function GuideSystem() {
         <div className="ibguide-hint" role="status">
           <span className="ibguide-hint-badge">教官提醒</span>
           <p className="ibguide-hint-text">{state.hintText}</p>
-          <button type="button" className="ibguide-hint-close" onClick={() => engine.hide()} aria-label="關閉提醒">
+          <button type="button" className="ibguide-hint-close" onClick={() => { suppressUntil.current = Date.now() + 15000; engine.hide(); }} aria-label="關閉提醒">
             ✕
           </button>
         </div>
