@@ -1,9 +1,9 @@
-// client.ts — 委託人角色（幻覺調查局）
+// client.ts — 委託人角色（幻覺調查局）：純資料與邏輯
 // 學務組張組長：案件開始時交報告、用自然語言提出需求；結案時依分數給個別化總結。
+// UI 已改寫為 React 元件 ClientDialog.tsx（import 本檔的 IB_CLIENT / CLIENT_INTROS /
+// introFor / readLevel / summarize），DOM 前綴 ibc-，不 import dialog.ts。
 // API：window.IBClient = { startIntro(level?), summary(result), isOpen() }
 // 事件：監聽 'ib:case-start'（detail={level}）自動開場；監聽 'ib:board-done'（detail={total,max}）觸發結案總結。
-// 無立繪：使用文字徽章樣式（自建 DOM，class 前綴 ibc-，不 import dialog.ts）。
-
 
 // ---------- 純資料與邏輯（可在 node 測試） ----------
 
@@ -74,7 +74,7 @@ export interface SummaryResult {
   text: string;
 }
 
-// 三檔總結：全對 full／部分 partial／低分 low（分數入文，口語化、委托人口吻）
+// 三檔總結：全對 full／部分 partial／低分 low（分數入文，口語化、委託人口吻）
 export function summarize(result: any): SummaryResult {
   const { score, max } = normalizeResult(result);
   if (score >= max) {
@@ -99,166 +99,4 @@ export function summarize(result: any): SummaryResult {
     max,
     text: `唉，這報告要是直接採納就麻煩了……目前只核對到 ${score} / ${max}，我還是請你再把證據看一遍。`,
   };
-}
-
-// ---------- 瀏覽器環境：DOM 建立與互動（class 前綴 ibc-） ----------
-
-const TIER_LABEL: Record<string, string> = { full: '結案總結｜放心採用', partial: '結案總結｜仍有疑慮', low: '結案總結｜需要重查' };
-
-function initUI() {
-  // 樣式改由檔頭 import './client.css' 靜態載入（vite 處理）
-
-  const dom: { root: HTMLElement | null; mode: 'intro' | 'summary' | null } = { root: null, mode: null };
-
-  function close() {
-    if (dom.root) {
-      dom.root.parentElement?.remove();
-      dom.root = null;
-      dom.mode = null;
-    }
-  }
-
-  function isOpen() {
-    return !!dom.root;
-  }
-
-  // 文字徽章（無立绘的 fallback 樣式，獨立實作）
-  function buildBadge() {
-    const wrap = document.createElement('div');
-    wrap.className = 'ibc-badge';
-    const mark = document.createElement('div');
-    mark.className = 'ibc-badge-char';
-    mark.textContent = IB_CLIENT.char;
-    const title = document.createElement('small');
-    title.className = 'ibc-badge-title';
-    title.textContent = IB_CLIENT.title;
-    wrap.append(mark, title);
-    return wrap;
-  }
-
-  function mount(kicker: string, name: string, children: HTMLElement[]): HTMLElement {
-    close();
-    const root = document.createElement('div');
-    root.className = 'ibc-root';
-    root.setAttribute('role', 'dialog');
-    root.setAttribute('aria-modal', 'true');
-    root.setAttribute('aria-label', `${IB_CLIENT.name}的委托对话`);
-
-    const shade = document.createElement('div');
-    shade.className = 'ibc-shade';
-    shade.addEventListener('click', () => close());
-
-    const panel = document.createElement('section');
-    panel.className = 'ibc-panel';
-
-    const top = document.createElement('div');
-    top.className = 'ibc-top';
-    const nameBox = document.createElement('div');
-    const k = document.createElement('small');
-    k.textContent = kicker;
-    const h2 = document.createElement('h2');
-    h2.className = 'ibc-name';
-    h2.textContent = name;
-    nameBox.append(k, h2);
-    const closeBtn = document.createElement('button');
-    closeBtn.className = 'ibc-close';
-    closeBtn.setAttribute('aria-label', '關閉對話');
-    closeBtn.textContent = '×';
-    closeBtn.addEventListener('click', () => close());
-    top.append(nameBox, closeBtn);
-
-    const body = document.createElement('div');
-    body.className = 'ibc-body';
-    body.appendChild(buildBadge());
-    const text = document.createElement('div');
-    text.className = 'ibc-text';
-    children.forEach((el) => text.appendChild(el));
-    body.appendChild(text);
-
-    panel.append(top, body);
-    root.append(shade, panel);
-    document.body.appendChild(root);
-    dom.root = panel;
-    return root;
-  }
-
-  function actionRow(buttons: { label: string; primary?: boolean; onClick: () => void }[]): HTMLElement {
-    const row = document.createElement('div');
-    row.className = 'ibc-actions';
-    buttons.forEach(({ label, primary, onClick }) => {
-      const btn = document.createElement('button');
-      btn.className = 'ibc-btn' + (primary ? ' ibc-btn-primary' : '');
-      btn.textContent = label;
-      btn.addEventListener('click', onClick);
-      row.appendChild(btn);
-    });
-    return row;
-  }
-
-  // 開場白：交報告＋自然語言需求＋案件背景
-  function startIntro(level?: number) {
-    const lv = Number.isInteger(level) ? level : readLevel();
-    const intro = introFor(lv);
-    const request = document.createElement('p');
-    request.className = 'ibc-bubble';
-    request.textContent = intro.request;
-    const briefLabel = document.createElement('div');
-    briefLabel.className = 'ibc-brief-label';
-    briefLabel.textContent = '案件背景';
-    const brief = document.createElement('p');
-    brief.className = 'ibc-brief';
-    brief.textContent = intro.brief;
-    const actions = actionRow([
-      {
-        label: '了解，我開始查',
-        primary: true,
-        onClick: () => close(),
-      },
-    ]);
-    mount(`案件 0${intro.level + 1} 委托`, `${IB_CLIENT.name}｜${IB_CLIENT.title}`, [
-      request,
-      briefLabel,
-      brief,
-      actions,
-    ]);
-    dom.mode = 'intro';
-  }
-
-  // 結案總結：依分數給個別化總結（委托人口吻，分數入文）
-  function summary(result: any) {
-    const s = summarize(result);
-    const tag = document.createElement('div');
-    tag.className = 'ibc-tier ibc-tier-' + s.tier;
-    tag.textContent = TIER_LABEL[s.tier] || TIER_LABEL.partial;
-    const bubble = document.createElement('p');
-    bubble.className = 'ibc-bubble';
-    bubble.textContent = s.text;
-    const actions = actionRow([
-      { label: '收下了', primary: true, onClick: () => close() },
-    ]);
-    mount('案件結案', `${IB_CLIENT.name}｜${IB_CLIENT.title}`, [tag, bubble, actions]);
-    dom.mode = 'summary';
-    return s;
-  }
-
-  window.addEventListener('ib:case-start', (e: Event) => {
-    const detail = (e as CustomEvent).detail;
-    const lv = detail && typeof detail.level === 'number' ? detail.level : readLevel();
-    startIntro(lv);
-  });
-
-  window.addEventListener('ib:board-done', (e: Event) => {
-    const d = ((e as CustomEvent).detail) || {};
-    summary({ total: d.total, max: d.max });
-  });
-
-  document.addEventListener('keydown', (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && isOpen()) close();
-  });
-
-  window.IBClient = { startIntro, summary, isOpen };
-}
-
-if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-  initUI();
 }

@@ -1,13 +1,13 @@
 // casefeedback.ts — 幻覺調查局：個人化結案回饋卡（純前端、固定規則，不叫模型）
 // 觸發：監聽 'ib:board-done'（detail={total,max,perClaim:[{id,score,correctType}]}），
-//       延遲 800ms（讓委託人總結先出現）後從右下角弹出回饋卡（class 前綴 ibcf-）。
+//       延遲 800ms（讓委託人總結先出現）後從右下角彈出回饋卡（class 前綴 ibcf-）。
+//       UI 已改寫為 React 元件 FeedbackCard.tsx（import 本檔的 buildFeedback）。
 // 手動：window.IBCaseFeedback = { show(result), hide() }
 // 依賴：window.IBBoard.answered（{ [claimId]: { answer:{evidence,type,reason},
 //       result:{evidenceOk,typeOk,reasonOk,score,feedback} } }）——讀不到時降級寬容。
 // 核心學習點：「相同結論、不同證據，分數不同」。
 // 純函式 buildFeedback(boardDoneDetail, answeredMap) 可在 node 測試，不碰 DOM；
-// 确定性：同輸入同輸出，無隨機、無時間、無外部狀態。
-
+// 確定性：同輸入同輸出，無隨機、無時間、無外部狀態。
 
 // ---------------------------------------------------------------------------
 // 純函式層（node 測試直接使用）
@@ -154,146 +154,4 @@ export function buildFeedback(boardDoneDetail: any, answeredMap: any) {
     reasonQuality,
     nextSteps,
   };
-}
-
-// ---------------------------------------------------------------------------
-// UI（僅在瀏覽器環境註冊）：右下角回饋卡，class 前綴 ibcf-
-// ---------------------------------------------------------------------------
-
-function initUI() {
-  // 樣式改由檔頭 import './casefeedback.css' 靜態載入（vite 處理）
-
-  let root: HTMLElement | null = null;
-
-  function hide() {
-    if (root) {
-      root.remove();
-      root = null;
-    }
-  }
-
-  function section(kicker: string, bodyChildren: HTMLElement[]): HTMLElement {
-    const sec = document.createElement('section');
-    sec.className = 'ibcf-section';
-    const h3 = document.createElement('h3');
-    h3.className = 'ibcf-section-kicker';
-    h3.textContent = kicker;
-    sec.appendChild(h3);
-    for (const child of bodyChildren) sec.appendChild(child);
-    return sec;
-  }
-
-  function ul(items: string[], liClass?: string): HTMLElement {
-    const list = document.createElement('ul');
-    list.className = 'ibcf-list';
-    for (const text of items) {
-      const li = document.createElement('li');
-      li.className = liClass || 'ibcf-list-item';
-      li.textContent = text;
-      list.appendChild(li);
-    }
-    return list;
-  }
-
-  function buildBody(fb: any): HTMLElement {
-    const body = document.createElement('div');
-    body.className = 'ibcf-body';
-
-    // (a) 摘要
-    const summary = document.createElement('p');
-    summary.className = 'ibcf-headline';
-    summary.textContent = fb.summary.headline;
-    const rowsList = document.createElement('ul');
-    rowsList.className = 'ibcf-claims';
-    for (const row of fb.summary.rows) {
-      const li = document.createElement('li');
-      li.className = 'ibcf-claim-row' + (row.pass ? ' ibcf-claim-pass' : ' ibcf-claim-fail');
-      const mark = document.createElement('span');
-      mark.className = 'ibcf-claim-mark';
-      mark.textContent = row.pass ? '✓' : '✗';
-      const label = document.createElement('span');
-      label.className = 'ibcf-claim-label';
-      label.textContent = `主張 ${row.index}`;
-      const score = document.createElement('span');
-      score.className = 'ibcf-claim-score';
-      score.textContent = `${row.score} / ${row.max}`;
-      li.append(mark, label, score);
-      rowsList.appendChild(li);
-    }
-    body.appendChild(section('核對摘要', [summary, rowsList]));
-
-    // (b) 學習點：相同結論、不同證據，分數不同
-    const learnTitle = document.createElement('p');
-    learnTitle.className = 'ibcf-learning-title';
-    learnTitle.textContent = fb.learning.title;
-    body.appendChild(section('學習點', [learnTitle, ul(fb.learning.points, 'ibcf-list-item ibcf-list-learn')]));
-
-    // (c) 理由品質
-    const reason = document.createElement('p');
-    reason.className = 'ibcf-reason';
-    reason.textContent = fb.reasonQuality.suggestion;
-    body.appendChild(section('理由品質', [reason]));
-
-    // (d) 下一步建議
-    body.appendChild(section('下一步', [ul(fb.nextSteps, 'ibcf-list-item ibcf-list-next')]));
-
-    return body;
-  }
-
-  /**
-   * 顯示回饋卡。result 可傳 buildFeedback 的輸出，或原始
-   * { detail, answered }（會自動補呼叫 buildFeedback）。
-   */
-  function show(result) {
-    const fb = result && result.summary && result.learning
-      ? result
-      : buildFeedback(
-          (result && result.detail) || result,
-          result && result.answered ? result.answered : safeAnswered()
-        );
-    hide();
-    root = document.createElement('aside');
-    root.className = 'ibcf-root';
-    root.setAttribute('role', 'dialog');
-    root.setAttribute('aria-label', '結案回饋卡');
-
-    const top = document.createElement('div');
-    top.className = 'ibcf-top';
-    const kicker = document.createElement('small');
-    kicker.className = 'ibcf-kicker';
-    kicker.textContent = '案件結案';
-    const h2 = document.createElement('h2');
-    h2.textContent = '調查員個人化回饋';
-    top.append(kicker, h2);
-    const closeBtn = document.createElement('button');
-    closeBtn.className = 'ibcf-close';
-    closeBtn.setAttribute('aria-label', '關閉回饋卡');
-    closeBtn.textContent = '×';
-    closeBtn.addEventListener('click', hide);
-    top.appendChild(closeBtn);
-
-    root.append(top, buildBody(fb));
-    document.body.appendChild(root);
-    return fb;
-  }
-
-  function safeAnswered() {
-    try {
-      return window.IBBoard?.answered || {};
-    } catch {
-      return {};
-    }
-  }
-
-  window.addEventListener('ib:board-done', (e: Event) => {
-    const detail = (e && (e as CustomEvent).detail) || {};
-    // 延遲 800ms：讓委託人總結（ibc- 對話框）先出現，回饋卡再從右下角補上
-    setTimeout(() => show({ detail, answered: safeAnswered() }), 800);
-  });
-
-  window.IBCaseFeedback = { show, hide };
-}
-
-if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-  initUI();
 }
