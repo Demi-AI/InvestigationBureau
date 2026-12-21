@@ -1,0 +1,75 @@
+/* history.css — 歷史紀錄瀏覽區樣式（class 前綴 ibh-）
+   配色沿用全域調查局風格：深色底 #0b232b、金色點綴 #d8b574、紙面 #f0ecdf。 */
+
+.ibh-overlay { position: absolute; inset: 0; z-index: 14; display: grid; place-items: center; }
+.ibh-shade { position: absolute; inset: 0; background: #041218c4; backdrop-filter: blur(3px); }
+
+.ibh-window {
+  position: relative; width: min(720px, 92vw); max-height: 82dvh;
+  display: flex; flex-direction: column;
+  background: #f0ecdf; color: #23363b;
+  border: 1px solid #d9bb85; box-shadow: 0 24px 80px #0009;
+}
+
+.ibh-top {
+  padding: 21px 26px 17px; border-bottom: 1px solid #d5d2c7;
+  display: flex; justify-content: space-between; align-items: start;
+}
+.ibh-kicker { color: #ac7c42; font-weight: 900; letter-spacing: 2px; font-size: 10px; }
+.ibh-title { margin: 5px 0 0; font-size: 24px; }
+.ibh-close { border: 0; background: transparent; font-size: 31px; color: #41575d; line-height: 1; }
+
+.ibh-body { overflow: auto; padding: 20px 26px 26px; }
+
+.ibh-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.ibh-summary { margin: 0; font-size: 12px; color: #617278; }
+
+.ibh-fp {
+  border: 0; background: #294b53; color: #fff; font-weight: 800;
+  padding: 10px 16px; letter-spacing: 1px;
+}
+.ibh-fp:hover { background: #3e6b6e; }
+
+.ibh-empty { font-size: 13px; color: #617278; line-height: 1.8; margin: 6px 0; }
+
+.ibh-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+
+.ibh-item { background: #fffdfa; border: 1px solid #d2cbbd; border-left: 4px solid #bc8d52; }
+.ibh-item.is-selected { border-left-color: #294b53; background: #fbf7ee; }
+
+.ibh-item-btn {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  background: transparent; border: 0; text-align: left; padding: 12px 14px; color: inherit;
+}
+.ibh-item-btn:hover { background: #f4efe3; }
+
+.ibh-grade {
+  flex: none; width: 34px; height: 34px; display: grid; place-items: center;
+  font-weight: 900; font-size: 16px; color: #fffdfa; background: #7e8c88;
+}
+.ibh-grade-A { background: #98713e; }
+.ibh-grade-B { background: #66918b; }
+.ibh-grade-C { background: #ac7c42; }
+.ibh-grade-D { background: #8a5a4a; }
+
+.ibh-item-main { flex: 1; min-width: 0; }
+.ibh-item-main strong { display: block; font-size: 14px; }
+.ibh-item-main small { display: block; color: #7e8c88; margin-top: 3px; font-size: 11px; }
+
+.ibh-score { flex: none; font-weight: 900; color: #98713e; font-size: 15px; }
+
+.ibh-detail { border-top: 1px dashed #d2cbbd; padding: 12px 16px 14px; }
+.ibh-detail-note { margin: 0 0 10px; font-size: 12px; color: #a67843; font-weight: 700; }
+
+.ibh-row { border-top: 1px solid #e6e0d2; padding: 9px 0; }
+.ibh-row:first-of-type { border-top: 0; }
+.ibh-row small { color: #a67843; font-weight: 800; font-size: 11px; letter-spacing: 1px; }
+.ibh-row-claim { margin: 4px 0; font-size: 13px; line-height: 1.6; color: #33494e; }
+.ibh-row-meta { margin: 0 0 4px; font-size: 11px; color: #7e8c88; }
+.ibh-row-explain { margin: 0; font-size: 12px; line-height: 1.7; color: #617278; }
+
+@media (max-width: 650px) {
+  .ibh-top { padding: 16px 18px 13px; }
+  .ibh-body { padding: 14px 17px 18px; }
+  .ibh-toolbar { flex-direction: column; align-items: stretch; }
+}
