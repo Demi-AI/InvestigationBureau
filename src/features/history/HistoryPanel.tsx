@@ -46,6 +46,11 @@ export default function HistoryPanel() {
     setSessions(loadSessions());
   }, []);
 
+  // 開啟面板時若沒選取，自動選取第一筆——「清除此筆」馬上能按，不用先懂規則
+  useEffect(() => {
+    if (open && !selectedId && sessions.length) setSelectedId(sessions[0].id);
+  }, [open, selectedId, sessions]);
+
   const openPanel = useCallback(() => {
     refresh();
     setOpen(true);
