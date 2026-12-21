@@ -17,7 +17,7 @@ import './paperflow.css';
 /** 追問角色（三人輪流，對應圓桌訪談的 npc id）。 */
 const INTERVIEWERS = [
   { npc: 'instructor', name: '鑑識教官', avatar: '🕵️' },
-  { npc: 'teacher', name: '教師', avatar: '🧑‍🏫' },
+  { npc: 'teacher', name: '指導教授', avatar: '🧑‍🏫' },
   { npc: 'archivist', name: '檔案管理員', avatar: '🗂️' },
 ] as const;
 
@@ -44,9 +44,14 @@ export default function WrongInterview({ paperTitle, sections, results, onDone }
     [sections, current],
   );
   const interviewer = INTERVIEWERS[turn % INTERVIEWERS.length];
+  // 提問者切換時通知外層（dock 立繪跟著換）
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('ib:interview-speaker', { detail: { npc: interviewer.npc } }));
+  }, [interviewer]);
 
   // 掛載時通報答錯摘要（'ib:interview-wrong'）
   useEffect(() => {
+    window.dispatchEvent(new CustomEvent('ib:interview-speaker', { detail: { npc: null } }));
     window.dispatchEvent(
       new CustomEvent(EVT_INTERVIEW_WRONG, {
         detail: { paperTitle, wrongCount: turns.length, sections: turns.map((t) => t.sectionId) },

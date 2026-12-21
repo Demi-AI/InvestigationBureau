@@ -112,7 +112,7 @@ export default function BlackboardWindow({ sections, onFinish, onClose }: Props)
             <div className="ibpf-board-done">
               <strong>全部 {total} 段核對完畢</strong>
               <p>答錯 {wrong} 處，總分等級 {gradeOf(wrong)}。{GRADE_LABELS[gradeOf(wrong)]}</p>
-              <button type="button" className="ibpf-primary" onClick={onClose}>前往圖書館 →</button>
+              <button type="button" className="ibpf-primary" onClick={onClose}>前往資料室 →</button>
             </div>
           )}
         </section>

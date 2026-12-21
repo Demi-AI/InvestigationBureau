@@ -11,6 +11,17 @@ import HistoryPanel, { recordSession } from '../features/history/HistoryPanel.ts
 import type { FlowStep } from '../features/paperflow/flow.ts';
 
 export default function App() {
+  // 圓桌追問：提問者切換時 dock 立繪跟著換（2026-12-22 用户要求）
+  const [interviewNpc, setInterviewNpc] = useState<string | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => setInterviewNpc(((e as CustomEvent).detail || {}).npc || null);
+    window.addEventListener('ib:interview-speaker', on);
+    return () => window.removeEventListener('ib:interview-speaker', on);
+  }, []);
+  const interviewPortraitSrc =
+    interviewNpc === 'teacher' ? '/assets/characters/teacher.webp'
+    : interviewNpc === 'archivist' ? '/assets/characters/instructor.webp'
+    : '/assets/characters/instructor-full.webp';
   // 前導畫面：第一次進入先看 AI 幻覺教學（看過的存 localStorage，下次直接進遊戲）
   const [phase, setPhase] = useState<'prequel' | 'game'>(() =>
     localStorage.getItem('hbi-prequel-done') ? 'game' : 'prequel',
@@ -136,7 +147,7 @@ export default function App() {
           <PaperFlow entry={paperEntry} resume={flowResume} />
           {/* 視窗右側的鑑識教官 3D 立繪 */}
           <span className="ibpf-portrait-stage">
-            <img className="ibpf-teach-portrait" src="/assets/characters/instructor-full.webp" alt="鑑識教官" />
+            <img className="ibpf-teach-portrait" src={interviewPortraitSrc} alt="鑑識教官" />
           </span>
           <button className="ibpf-mode-close" aria-label="關閉論文核對" onClick={() => setPaperMode(false)}>×</button>
         </div>

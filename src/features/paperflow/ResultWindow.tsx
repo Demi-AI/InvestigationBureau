@@ -52,7 +52,7 @@ export default function ResultWindow({ sections, results, onClose }: Props) {
         <section className="ibpf-window ibpf-window-result" role="dialog" aria-modal="true" aria-label="採證結果">
           <header className="ibpf-head">
             <div>
-              <small className="ibpf-kicker">圖書館 · 電腦終端</small>
+              <small className="ibpf-kicker">資料室 · 電腦終端</small>
               <strong className="ibpf-title">採證結果報告</strong>
             </div>
             <button type="button" className="ibpf-close" aria-label="關閉" onClick={onClose}>×</button>

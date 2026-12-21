@@ -347,7 +347,7 @@ await test('FLOW_HINTS：五個步驟＋done 都有提示，且全部為繁體�
   }
   assert.ok(FLOW_HINTS.upload.includes('請上傳一篇論文'));
   assert.ok(FLOW_HINTS.classroom.includes('請切換到教室'));
-  assert.ok(FLOW_HINTS.library.includes('請到圖書館'));
+  assert.ok(FLOW_HINTS.library.includes('請到資料室'));
   assert.ok(FLOW_HINTS.interview.includes('圓桌'));
   for (const [k, v] of Object.entries(FLOW_SUBHINTS)) {
     assert.ok(!SIMPLIFIED.test(v as string), `子提示 ${k} 含簡體字`);

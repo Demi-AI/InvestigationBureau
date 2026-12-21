@@ -93,16 +93,15 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
     };
     const hint = (text: string) => window.dispatchEvent(new CustomEvent('ib:scene-hint', { detail: { text } }));
     if (step === 'classroom') {
-      // 腳本：上傳後視窗自動切換到教室；收掉 dock 窗回場景，手指指黑板等玩家點
-      go('school');
-      hint(atBoard ? '請點擊面前的黑板，開始逐段核對' : '正在切換到教室……');
+      // 2026-12-22 用户：不自動切場景；引導玩家自己點上方「教室」頁簽
+      hint(atBoard ? '請點擊面前的黑板，開始逐段核對' : '請點上方「教室」頁簽，走到教室黑板前');
     } else if (step === 'interview') {
       go('hub');
       hint('請點擊圓桌，開始追問訪談');
     } else if (step === 'blackboard') {
       hint('比對黑板左右兩欄：左邊原文、右邊 AI 幻覺版；證物袋請勾出所有錯誤敘述');
     } else if (step === 'library') {
-      hint(atComputer ? '點擊圖書館電腦查看採證結果報告' : '請點上方「資料室」頁簽，到圖書館');
+      hint(atComputer ? '點擊資料室電腦查看採證結果報告' : '請點上方「資料室」頁簽，到圖書館');
     }
   }, [step, atComputer]);
 
@@ -148,7 +147,7 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
         }
       } else if (step === 'interview') {
         const p = spotPt('roundtable');
-        if (p) g.pointAt(p, { hint: '請點圓桌——教官、教師與檔案管理員想追問你判讀錯的段落', placement: 'bottom', pulse: true, id: 'roundtable' });
+        if (p) g.pointAt(p, { hint: '請點圓桌——教官、指導教授與檔案管理員想追問你判讀錯的段落', placement: 'bottom', pulse: true, id: 'roundtable' });
         else g.hint('請回到調查室圓桌，開始追問訪談。');
       } else if (step === 'done') {
         g.hide();
@@ -254,7 +253,7 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
             {step === 'upload' && '步驟一 · 收案'}
             {step === 'classroom' && '步驟二 · 教室'}
             {step === 'blackboard' && '步驟二 · 黑板核對'}
-            {step === 'library' && '步驟三 · 圖書館'}
+            {step === 'library' && '步驟三 · 資料室'}
             {step === 'interview' && '步驟四 · 圓桌追問'}
             {step === 'done' && '案件完成'}
           </small>
@@ -322,11 +321,11 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
       {/* ---- library：到圖書館看結果 ---- */}
       {step === 'library' && data && (
         <div className="ibpf-panel">
-          <h2>圖書館 · 電腦</h2>
-          <p>請到圖書館看結果——檔案管理員已把你的採證紀錄存進電腦。</p>
+          <h2>資料室 · 電腦</h2>
+          <p>請到資料室看結果——檔案管理員已把你的採證紀錄存進電腦。</p>
           {!atComputer ? (
             <button type="button" id="ibpf-to-library-btn" className="ibpf-primary" onClick={() => setAtComputer(true)}>
-              前往圖書館，走到電腦前 →
+              前往資料室，走到電腦前 →
             </button>
           ) : (
             <button type="button" id="ibpf-computer-btn" className="ibpf-primary" onClick={() => setShowResult(true)}>
