@@ -117,7 +117,12 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
+  align-self: flex-end; /* 整組往下貼齊視窗底部 */
   gap: 10px;
+}
+.ibpf-teacher .ibpf-portrait-stage,
+.ibpf-archivist .ibpf-portrait-stage {
+  margin-top: auto; /* 人物再往下移（貼著文字卡上方） */
 }
 /* 只有文字有底匡 */
 .ibpf-teacher-card {
