@@ -20,20 +20,22 @@ import {toTraditional} from './simp2trad.tsx';
 async function loadEnv():Promise<void>{try{const t=await readFile(resolve(process.cwd(),'.env'),'utf8');for(const line of t.split('\n')){const m=line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)\s*$/);if(m&&!(m[1]in process.env))process.env[m[1]]=m[2].replace(/^["']|["']$/g,'')}}catch{}}
 await loadEnv();
 
+const root=process.cwd(),port=Number(process.env.PORT||4277);
+const distDir=resolve(root,'dist');
+const endpoint=process.env.LLM_ENDPOINT||'',model=process.env.LLM_MODEL||'',apiKey=process.env.LLM_API_KEY||'';
+
 // 啟動探測：模型目前不可用時直接開熔斷，讓第一次上傳也不必空等模型逾時；
 // 探測成功則熔斷保持關閉（模型可用時照常走模型）。
 (async () => {
   try {
-    await chatCompletion([{ role: 'user', content: 'ping' }], { maxTokens: 16, temperature: 0, timeoutMs: 12000 });
+    // 探測也要給够 token：推理型模型会把小 maxTokens 全烧在内部推理回空内容
+    await chatCompletion([{ role: 'user', content: 'ping' }], { maxTokens: 512, temperature: 0, timeoutMs: 15000 });
     noteModelOk();
   } catch {
     noteModelFail('startup-probe');
   }
 })();
 
-const root=process.cwd(),port=Number(process.env.PORT||4277);
-const distDir=resolve(root,'dist');
-const endpoint=process.env.LLM_ENDPOINT||'',model=process.env.LLM_MODEL||'',apiKey=process.env.LLM_API_KEY||'';
 const types:Record<string,string>={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.glb':'model/gltf-binary','.txt':'text/plain','.webp':'image/webp','.png':'image/png','.ts':'text/plain','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.woff2':'font/woff2'};
 const sendJson=(res:ServerResponse,code:number,obj:unknown):void=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(obj))};
 const logModelIssue=(where:string,error:unknown):void=>{const msg=error&&(error as Error).message?(error as Error).message:String(error);console.error(`[model] ${where} 呼叫失敗：${msg}`)};
@@ -178,7 +180,11 @@ async function paperHallucinate(req:IncomingMessage,res:ServerResponse):Promise<
     for(const s of sections.list)origById[String(s.id)]=String(s.originalText||'').trim();
     const accept=(data:any)=>{
       for(const s of Array.isArray(data?.sections)?data.sections:[]){
-        const id=String(s?.id||'');const aiText=String(s?.aiText||'').trim();const type=String(s?.hallucinationType||'');
+        const id=String(s?.id||'');const aiText=String(s?.aiText||'').trim();
+        // 模型自創的 type（如 fake_statistics）不在六鍵裡時：保留模型的 aiText/errors，type 按輪替歸位
+        const rawType=String(s?.hallucinationType||'');
+        const sIdx=Math.max(0,sections.list.findIndex((x:any)=>String(x.id)===id));
+        const type=TYPE_SET.has(rawType)?rawType:HALLUCINATION_TYPES[sIdx%HALLUCINATION_TYPES.length];
         // 拒收「照抄原文」：右欄必須是埋了幻覺的另一份報告，不能跟左欄一樣
         const errs=Array.isArray(s?.errors)?s.errors.map((x:any)=>String(x||'').trim()).filter(Boolean):[];
         if(id&&aiText&&aiText!==origById[id]&&TYPE_SET.has(type))aiMap[id]={aiText,hallucinationType:type,errors:errs};

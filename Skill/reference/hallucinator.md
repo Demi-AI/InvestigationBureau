@@ -55,3 +55,7 @@
 - Walters & Wilder 2023（Sci Rep）：GPT-3.5 寫文獻回顧，55% 引用捏造；假文章 98% 掛真期刊名；卷期頁錯占大頭。
 - Gao et al. 2023（npj Digit Med）：ChatGPT 寫摘要「completely generated data」但數量級合理；被懷疑的摘要特徵是 vaguer + formulaic。
 - Mata v. Avianca（2023）：捏造判例連同精確 reporter 引用；被追問時否認捏造。
+## hallucinationType 允許值（只能選這些）
+
+`fake_source`（虛構引用／來源）、`unsupported`（捏造數字／無依據）、`outdated`（資料過期）、`leap`（過度推論）、`cherry`（片面引用）、`sound`（假權威背書）。
+不要自創其他 key（例如 fake_statistics）——不認識的值會被系統歸位成其他類型。
