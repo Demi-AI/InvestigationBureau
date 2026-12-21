@@ -451,7 +451,37 @@ async function serveStatic(req:IncomingMessage,res:ServerResponse,p:string):Prom
 
 createServer(async(req:IncomingMessage,res:ServerResponse)=>{try{const host=req.headers.host;if(![`127.0.0.1:${port}`,`localhost:${port}`].includes(host)){res.writeHead(403).end();return}let p=new URL(req.url||'/','http://'+host).pathname;if(p==='/')p='/index.html';
 if(p.startsWith('/api/')){
+// POST /api/interview-ask {paperTitle, speaker, question, context, history} → 玩家自由提問，NPC 角色口吻回答
+async function interviewAsk(req:IncomingMessage,res:ServerResponse):Promise<void>{
+  try{
+    const parsed=await readJsonBody(req,200000);
+    const question=String(parsed.question||'').trim().slice(0,300);
+    if(!question){sendJson(res,400,{error:'請輸入問題'});return}
+    const speaker=['instructor','teacher','archivist'].includes(String(parsed.speaker))?String(parsed.speaker):'instructor';
+    const speakerName:Record<string,string>={instructor:'鑑識教官',teacher:'指導教授',archivist:'檔案管理員'};
+    const ctx:any=parsed.context||{};
+    const history=Array.isArray(parsed.history)?parsed.history.slice(-6):[];
+    let answer='';let modelAnswered=false;
+    try{
+      if(modelCircuitOpen())throw new Error('circuit-open');
+      const sys=await loadTool('interviewer')+'\n\n## 自由提問模式\n玩家會自己打字提問（例如「為什麼 opt-3 是錯的？」）。用你角色的口吻回答：先用一句話回應他的問題，再指出他判讀錯在哪，最後給正確答案的依據（引用原文要點）。120 字內、繁體中文、不要說自己是 AI。';
+      const user=JSON.stringify({paperTitle:String(parsed.paperTitle||'這篇論文'),speaker:speakerName[speaker],question,context:ctx,history});
+      const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:user}],{maxTokens:1500,temperature:0.7,timeoutMs:45000});
+      answer=String(out||'').trim();
+      if(!answer)throw new Error('empty content');
+      modelAnswered=true;
+      noteModelOk();
+    }catch(e){logModelIssue('interview-ask',e);noteModelFail('interview-ask',e&&e.message)}
+    if(!modelAnswered){
+      const correct=(Array.isArray(ctx.correctTexts)?ctx.correctTexts:[]).join('；')||'見原文摘取段';
+      answer=`${speakerName[speaker]}：「这个问题问得好。这一段你漏选或误选了——正确做法是把报告里所有与原文不符的叙述都勾出来。依据：${correct}。还有哪里不清楚，随时再问。」`;
+    }
+    sendJson(res,200,{answer,source:modelAnswered?'model':'fallback'});
+  }catch(e:any){if(/too large/.test(e.message))sendJson(res,413,{error:'請求過大'});else if(/JSON|Unexpected/.test(String(e)))sendJson(res,400,{error:'請求格式錯誤'});else sendJson(res,502,{error:e.message})}
+}
+
 if(p==='/api/interview-wrong'){if(req.method!=='POST'){res.writeHead(405).end();return}await interviewWrong(req,res);return}
+if(p==='/api/interview-ask'){if(req.method!=='POST'){res.writeHead(405).end();return}await interviewAsk(req,res);return}
 if(p==='/api/pdf-ocr'){if(req.method!=='POST'){res.writeHead(405).end();return}await pdfOcr(req,res);return}
 if(p==='/api/paper-sections'){if(req.method!=='POST'){res.writeHead(405).end();return}await paperSections(req,res);return}
 if(p==='/api/paper-hallucinate'){if(req.method!=='POST'){res.writeHead(405).end();return}await paperHallucinate(req,res);return}

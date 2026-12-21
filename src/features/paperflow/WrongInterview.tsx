@@ -37,6 +37,10 @@ export default function WrongInterview({ paperTitle, sections, results, onDone }
   const [resolved, setResolved] = useState<boolean | null>(null); // null=未回答
   const [npcReply, setNpcReply] = useState('');
   const [busy, setBusy] = useState(false);
+  // 自由提問：玩家打字問 NPC（2026-12-22）
+  const [askText, setAskText] = useState('');
+  const [askBusy, setAskBusy] = useState(false);
+  const [askLog, setAskLog] = useState<{ q: string; a: string; name: string }[]>([]);
 
   const current = turns[turn];
   const currentSection = useMemo(
@@ -122,6 +126,8 @@ export default function WrongInterview({ paperTitle, sections, results, onDone }
   const handleNext = () => {
     setPickedIds([]);
     setResolved(null);
+    setAskLog([]);
+    setAskText('');
     if (turn + 1 >= turns.length) {
       onDone();
     } else {
@@ -130,6 +136,40 @@ export default function WrongInterview({ paperTitle, sections, results, onDone }
   };
 
   const correctTexts = currentSection ? currentSection.evidence.options.filter((o) => o.correct).map((o) => o.text) : [];
+
+  const submitAsk = async () => {
+    const q = askText.trim();
+    if (!q || askBusy || !current) return;
+    setAskBusy(true);
+    const r = results.find((x) => x.sectionId === current.sectionId);
+    const textOf = (id: string) => currentSection?.evidence.options.find((o) => o.id === id)?.text || id;
+    try {
+      const resp = await fetch('/api/interview-ask', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          paperTitle,
+          speaker: interviewer.npc,
+          question: q,
+          context: {
+            sectionTitle: currentSection?.title || '',
+            missed: (r?.missed || []).map(textOf),
+            extra: (r?.extra || []).map(textOf),
+            correctTexts,
+            explain: current.explain || '',
+          },
+          history: askLog.map((l) => ({ q: l.q, a: l.a })),
+        }),
+      });
+      const data = await resp.json();
+      setAskLog((cur) => [...cur, { q, a: String(data.answer || ''), name: interviewer.name }]);
+      setAskText('');
+    } catch {
+      setAskLog((cur) => [...cur, { q, a: '（問話中断——稍後再試一次。）', name: interviewer.name }]);
+      setAskText('');
+    }
+    setAskBusy(false);
+  };
 
   return (
     <section className="ibpf-window ibpf-window-interview" role="dialog" aria-modal="true" aria-label="圓桌追問">
@@ -178,6 +218,31 @@ export default function WrongInterview({ paperTitle, sections, results, onDone }
           </button>
         ))}
       </div>
+
+      {/* 自由提問：玩家打字問 NPC */}
+      <div className="ibpf-ask-box">
+        <input
+          className="ibpf-ask-input"
+          value={askText}
+          maxLength={120}
+          placeholder={`想問什麼？例如：為什麼 ${current.options[2]?.id || 'opt-3'} 是錯的？`}
+          onChange={(e) => setAskText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') submitAsk(); }}
+        />
+        <button type="button" className="ibpf-ask-btn" disabled={askBusy || !askText.trim()} onClick={submitAsk}>
+          {askBusy ? '提問中……' : `問${interviewer.name}`}
+        </button>
+      </div>
+      {askLog.length > 0 && (
+        <div className="ibpf-ask-log">
+          {askLog.map((l, i) => (
+            <div className="ibpf-ask-item" key={i}>
+              <p className="ibpf-ask-q">玩家：{l.q}</p>
+              <p className="ibpf-ask-a"><strong>{l.name}：</strong>{l.a}</p>
+            </div>
+          ))}
+        </div>
+      )}
 
       {resolved === null ? (
         <button type="button" className="ibpf-primary" onClick={handleConfirm}>
