@@ -1,0 +1,209 @@
+/* 幻覺調查局 — NPC 訪談對話系統樣式（dialog.css） */
+
+.ibd-root {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  font-family: system-ui, -apple-system, 'Noto Sans TC', sans-serif;
+}
+
+.ibd-shade {
+  position: absolute;
+  inset: 0;
+  background: #041218c4;
+  backdrop-filter: blur(3px);
+}
+
+.ibd-panel {
+  position: relative;
+  width: min(760px, 94vw);
+  max-height: 86dvh;
+  display: flex;
+  flex-direction: column;
+  background: #0b232bf2;
+  color: #f4eee2;
+  border: 1px solid #cda976;
+  box-shadow: 0 24px 80px #000a;
+}
+
+.ibd-top {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  padding: 18px 22px 12px;
+  border-bottom: 1px solid #cda97644;
+}
+
+.ibd-top small {
+  display: block;
+  color: #dcbf8c;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 2px;
+}
+
+.ibd-name {
+  margin: 4px 0 0;
+  font-size: 22px;
+  color: #e9c98b;
+}
+
+.ibd-close {
+  border: 0;
+  background: transparent;
+  color: #f4eee2;
+  font-size: 28px;
+  line-height: 1;
+  padding: 2px 6px;
+}
+
+.ibd-close:hover {
+  color: #e9c98b;
+}
+
+.ibd-body {
+  display: flex;
+  gap: 18px;
+  padding: 18px 22px 6px;
+  overflow: auto;
+}
+
+.ibd-portrait {
+  flex: none;
+  width: 190px;
+  min-height: 260px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  background: #081920;
+  border: 1px solid #9caa9f55;
+  overflow: hidden;
+}
+
+.ibd-portrait-img {
+  width: 100%;
+  height: 100%;
+  max-height: 420px;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+}
+
+.ibd-portrait-fallback {
+  width: 74px;
+  height: 74px;
+  display: grid;
+  place-items: center;
+  background: #cba679;
+  color: #1b3036;
+  font-size: 36px;
+  font-weight: 900;
+}
+
+.ibd-portrait-title {
+  margin-top: 10px;
+  color: #a7c0bc;
+  font-size: 12px;
+  letter-spacing: 2px;
+}
+
+.ibd-text {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+}
+
+.ibd-bubble {
+  margin: 0;
+  flex: 1;
+  background: #102a33;
+  border-left: 3px solid #dcbb7b;
+  padding: 14px 16px;
+  font-size: 14px;
+  line-height: 1.8;
+  min-height: 84px;
+}
+
+/* 檔案管理員：無立繪，樣式化對話框 */
+.ibd-archivist .ibd-portrait {
+  width: 130px;
+  background: repeating-linear-gradient(
+    45deg,
+    #0d2831,
+    #0d2831 8px,
+    #0b232b 8px,
+    #0b232b 16px
+  );
+}
+
+.ibd-archivist .ibd-portrait-fallback {
+  width: auto;
+  height: auto;
+  background: transparent;
+  color: #e9c98b;
+  font-size: 20px;
+  letter-spacing: 3px;
+  writing-mode: vertical-rl;
+  padding: 10px 6px;
+  border: 1px solid #cda97688;
+}
+
+.ibd-archivist .ibd-bubble {
+  border-left-color: #66918b;
+  background: #0d2b31;
+}
+
+.ibd-questions {
+  padding: 12px 22px 20px;
+  display: grid;
+  gap: 8px;
+}
+
+.ibd-q-label {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  color: #dcbf8c;
+}
+
+.ibd-q {
+  text-align: left;
+  border: 1px solid #9caa9f66;
+  background: #102a33d9;
+  color: #f4eee2;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ibd-q:hover {
+  background: #244652;
+}
+
+.ibd-q-active {
+  border-color: #e9c98b;
+  background: #1c3d47;
+}
+
+.ibd-q-done::after {
+  content: ' ✓';
+  color: #8fbf9f;
+  font-weight: 900;
+}
+
+@media (max-width: 650px) {
+  .ibd-body {
+    flex-direction: column;
+  }
+
+  .ibd-portrait {
+    width: 100%;
+    min-height: 150px;
+  }
+
+  .ibd-bubble {
+    font-size: 13px;
+  }
+}
