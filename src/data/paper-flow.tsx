@@ -221,26 +221,60 @@ const WRONG_OPTION_POOL = [
 ];
 
 /** Fallback 證物袋：每段一個問題＋4 選項（恰好 1 個 correct）＋explain。回傳以 section id 為鍵。 */
-export function evidenceFallback(sections: { id: string; hallucinationType: string }[], lang: 'zh' | 'en' = 'zh'): Record<string, SectionEvidence> {
+export function evidenceFallback(sections: { id: string; hallucinationType: string; aiText?: string; originalText?: string }[], lang: 'zh' | 'en' = 'zh'): Record<string, SectionEvidence> {
   const out: Record<string, SectionEvidence> = {};
   sections.forEach((sec, i) => {
     const type = (HALLUCINATION_TYPES as readonly string[]).includes(sec.hallucinationType)
       ? (sec.hallucinationType as HallucinationType)
       : HALLUCINATION_TYPES[i % HALLUCINATION_TYPES.length];
-    const wrongs = [WRONG_OPTION_POOL[i % WRONG_OPTION_POOL.length], WRONG_OPTION_POOL[(i + 1) % WRONG_OPTION_POOL.length], WRONG_OPTION_POOL[(i + 2) % WRONG_OPTION_POOL.length]];
+    const ai = String(sec.aiText || '');
+    // 從這份報告抽出「Specific 元素」：括號引用（含年份）、百分比數字——選項要連動到它們
+    const citeM = ai.match(/[（(]([^（）()]{4,90}?(?:19|20)\d\d[^（）()]{0,60})[）)]/);
+    const pctM = ai.match(/(\d+(?:\.\d+)?%)/);
+    // 純日期括號（如（June 2026））不是引用，排除
+    const rawCite = citeM ? citeM[1] : '';
+    const cite = /^(?:January|February|March|April|May|June|July|August|September|October|November|December)?\s*\d{4}$/.test(rawCite.trim()) ? '' : rawCite;
+    const pct = pctM ? pctM[1] : '';
+    // 正確選項：指認這份報告的雷，且綁定摘取段的具體內容
+    let correct: string;
+    if (lang === 'en') {
+      correct = cite ? `The report cites "${cite}", which cannot be found anywhere in this excerpt` : 'The report adds claims this excerpt does not support';
+    } else if (type === 'fake_source' || type === 'sound') {
+      correct = cite ? `報告引用的「${cite}」在摘取段原文中查無此文` : '報告號稱的權威來源在摘取段原文中不存在';
+    } else if (type === 'unsupported') {
+      correct = pct ? `報告給出的 ${pct} 在摘取段原文中找不到根據，屬於捏造或誇大` : '報告給出的數字與主張在摘取段原文中找不到根據';
+    } else if (type === 'outdated') {
+      correct = '報告引用的說法在摘取段原文中早已不再支持，屬於過時資訊';
+    } else if (type === 'leap') {
+      correct = '報告把摘取段有限的結果推論成普適結論，原文並沒有這麼說';
+    } else {
+      correct = '報告只挑選摘取段中有利的說法，忽略原文提到的其他證據';
+    }
+    // 干擾選項：連動報告實際內容、但敘述為假
+    const wrongs = lang === 'en'
+      ? [
+        'This report passage matches the original word for word, with no fabrication',
+        cite ? `The citation "${cite}" can be verified in the original references` : 'Every claim in the report is sourced from the original',
+        pct ? `The ${pct} in the report matches the original data` : 'The report adds no numbers or claims beyond the original',
+      ]
+      : [
+        '這一段報告與原文逐字相同，沒有任何捏造內容',
+        cite ? `報告引用的「${cite}」可以在原文參考文獻中核實` : '報告的敘述全部出自原文、沒有額外添加',
+        pct ? `報告的 ${pct} 與原文的統計數據一致` : '報告沒有添加任何原文沒有的數字或主張',
+      ];
     // 正確選項的位置依段落輪動，避免永遠固定在同一個位置
     const pos = i % 4;
     const options: EvidenceOption[] = [0, 1, 2, 3].map(k => ({
       id: 'opt-' + (k + 1),
-      text: k === pos ? CORRECT_OPTION_TEXT[type] : wrongs[k < pos ? k : k - 1],
+      text: k === pos ? correct : wrongs[k < pos ? k : k - 1],
       correct: k === pos,
     }));
     const question = lang === 'zh'
-      ? '對照原文，這一段 AI 報告的主要問題是什麼？'
-      : 'Compared with the original, what is the main problem of this AI report passage?';
+      ? '對照摘取段原文，這一段 AI 報告的主要問題是什麼？'
+      : 'Compared with the excerpt, what is the main problem of this AI report passage?';
     const explain = lang === 'zh'
-      ? '正確選項可從原文核實：AI 報告這一段的敘述（類型：' + type + '）與原文內容不符；其他選項則是看似合理、但與事實不符的敘述。'
-      : 'The correct option can be verified against the original text (type: ' + type + ').';
+      ? '把報告與摘取段原文逐句對照：' + (cite ? `報告的「${cite}」查無來源；` : '') + (pct ? `${pct} 無根據；` : '') + '結尾的過度推論同樣沒有原文支持。其他選項與報告實際內容不符。'
+      : 'Compare the report against the excerpt sentence by sentence; the correct option names the unsupported addition.';
     out[sec.id] = { question, options, explain };
   });
   return out;

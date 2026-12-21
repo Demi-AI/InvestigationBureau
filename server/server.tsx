@@ -69,6 +69,24 @@ async function loadTool(name:string):Promise<string>{
   if(!text.trim())throw new Error('工具提示詞檔是空的：Skill/reference/'+name+'.md');
   toolCache[name]=text;return text;
 }
+// 摘取守衛：每段只取前 3 句（≤350 字）當「核對摘取段」——左右兩欄比較同一段文字，
+// 玩家才核得動；整段四千字的牆誰也讀不完。摘取仍是原文逐字，內容正確性不變。
+function excerptSections(list:any[]):any[]{
+  const excerptOf=(t:string):string=>{
+    const lines=String(t||'').split('\n').map((x)=>x.trim()).filter(Boolean);
+    // 跳過開頭的期刊 metadata 行（期刊名/DOI/授權/卷期）
+    let i=0;
+    while(i<lines.length&&/^(DOI|DOl|CC BY|Vol\.|No\.|\d{1,4}\s*[-–]\s*\d{1,4})|（[^）]*(?:June|20\d\d)[^）]*）/i.test(lines[i]))i++;
+    const body=lines.slice(i).join('\n')||lines.join('\n');
+    if(body.length<=350)return body;
+    let cut=body.slice(0,350);
+    const nl=cut.lastIndexOf('\n');
+    if(nl>100)cut=cut.slice(0,nl);
+    return cut.trim();
+  };
+  return list.map((s:any)=>({...s,originalText:excerptOf(s.originalText)}));
+}
+
 // 模型輸出的 JSON 可能夾帶說明文字或 markdown 圍欄，取最外層 {...} 寬鬆解析。
 function parseJsonLoose(text:string):any{
   const t=String(text||'');
@@ -123,9 +141,9 @@ async function paperSections(req:IncomingMessage,res:ServerResponse):Promise<voi
       console.log('[paper-sections] finalSections=',sections.length);
       const lang=data?.lang==='en'?'en':(data?.lang==='zh'?'zh':detectLang(text));
       noteModelOk();
-      sendJson(res,200,{title:String(data?.title||'').trim()||'未命名論文',lang,sections,source:'model'});return;
+      sendJson(res,200,{title:String(data?.title||'').trim()||'未命名論文',lang,sections:excerptSections(sections),source:'model'});return;
     }catch(e){logModelIssue('paper-sections',e);noteModelFail('paper-sections',e&&e.message)}
-    {const fb=segmentFallback(text);console.log('[paper-sections] fallback textLen=',text.length,'sections=',fb.sections.length);sendJson(res,200,{...fb,source:'fallback'});}
+    {const fb=segmentFallback(text);console.log('[paper-sections] fallback textLen=',text.length,'sections=',fb.sections.length);sendJson(res,200,{...fb,sections:excerptSections(fb.sections),source:'fallback'});}
   }catch(e:any){if(/too large/.test(e.message))sendJson(res,413,{error:'請求過大'});else if(/JSON|Unexpected/.test(String(e)))sendJson(res,400,{error:'請求格式錯誤'});else sendJson(res,502,{error:e.message})}
 }
 
@@ -192,7 +210,7 @@ async function paperEvidence(req:IncomingMessage,res:ServerResponse):Promise<voi
         if(id&&question&&explain&&options.length===4&&options.filter(o=>o.correct).length===1)evMap[id]={question,options,explain};
       }
     }catch(e){logModelIssue('paper-evidence',e);noteModelFail('paper-evidence',e&&e.message)}
-    const fb=evidenceFallback(sections.list.map((s:any)=>({id:s.id,hallucinationType:s.hallucinationType||''})),lang);
+    const fb=evidenceFallback(sections.list.map((s:any)=>({id:s.id,hallucinationType:s.hallucinationType||'',aiText:s.aiText||'',originalText:s.originalText||''})),lang);
     const out=sections.list.map((s:any)=>({...s,evidence:evMap[s.id]||fb[s.id]}));
     const allModel=sections.list.every((s:any)=>evMap[s.id]);
     sendJson(res,200,{lang,sections:out,source:allModel?'model':'fallback'});
@@ -339,7 +357,7 @@ async function pdfOcr(req:IncomingMessage,res:ServerResponse):Promise<void>{
 function normalizeSections(raw:any,withEvidence=false):{lang:'zh'|'en';list:any[]}{
   const list=(Array.isArray(raw)?raw:[]).filter((s:any)=>s&&(String(s.originalText||'').trim()||String(s.title||'').trim())).map((s:any,i:number)=>{
     const base:any={id:String(s.id||'sec-'+(i+1)),index:Number(s.index)||i+1,title:String(s.title||'').trim()||('段落 '+(i+1)),originalText:String(s.originalText||'')};
-    if(withEvidence)base.hallucinationType=TYPE_SET.has(String(s.hallucinationType))?String(s.hallucinationType):'';
+    if(withEvidence){base.hallucinationType=TYPE_SET.has(String(s.hallucinationType))?String(s.hallucinationType):'';base.aiText=String(s.aiText||'');}
     else{base.aiText='';base.hallucinationType=''}
     return base;
   });
