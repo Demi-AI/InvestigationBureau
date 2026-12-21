@@ -116,6 +116,11 @@ export default function HistoryPanel() {
               {sum.best ? <>・最佳等級 {sum.best}</> : null}
             </p>
             <div className="ibh-toolbar-actions">
+              {sum.count ? (
+                <button className="ibh-clear" onClick={() => { clearSessions(); setSessions(loadSessions()); }}>
+                  🗑 清空全部
+                </button>
+              ) : null}
               <button className="ibh-fp" onClick={() => enterFirstPerson()}>
                 ◉ 進入第一人稱觀看
               </button>
@@ -165,9 +170,6 @@ export default function HistoryPanel() {
               onClick={() => { if (selectedId) { removeSession(selectedId); setSelectedId(null); setSessions(loadSessions()); } }}
             >
               🗑 清除此筆
-            </button>
-            <button className="ibh-clear" onClick={() => { clearSessions(); setSessions(loadSessions()); }}>
-              🗑 清空全部
             </button>
           </div>
         ) : null}

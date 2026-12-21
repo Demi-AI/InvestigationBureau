@@ -78,3 +78,6 @@
 .ibh-window{position:relative}
 .ibh-footer .ibh-remove{opacity:1}
 .ibh-footer .ibh-remove:disabled{opacity:.45;cursor:not-allowed}
+
+/* 工具列按鈕對齊（清空全部在進入第一人稱左邊、同一排） */
+.ibh-toolbar-actions{display:flex;align-items:center;gap:8px}
