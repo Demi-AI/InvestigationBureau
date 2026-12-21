@@ -89,12 +89,6 @@ export default function BlackboardWindow({ sections, onFinish, onClose }: Props)
           <strong>鄭教官</strong>
           <p>「左邊是論文原文、右邊是 AI 改寫版——逐段核對，勾出所有錯誤。」</p>
         </aside>
-        {/* 教師立繪：站在視窗旁 */}
-        <aside className="ibpf-teacher" aria-label="指導教授">
-          <img className="ibpf-portrait-img" src="/assets/characters/teacher.webp" alt="指導教授" />
-          <strong>指導教授</strong>
-          <p>「把兩欄並排看——AI 最會在細節動手腳。」</p>
-        </aside>
 
         <section className="ibpf-window ibpf-window-board" role="dialog" aria-modal="true" aria-label="黑板核對">
           <header className="ibpf-head">
@@ -129,6 +123,12 @@ export default function BlackboardWindow({ sections, onFinish, onClose }: Props)
             </div>
           )}
         </section>
+        {/* 教師立繪：站在視窗旁 */}
+        <aside className="ibpf-teacher" aria-label="指導教授">
+          <img className="ibpf-portrait-img" src="/assets/characters/teacher.webp" alt="指導教授" />
+          <strong>指導教授</strong>
+          <p>「把兩欄並排看——AI 最會在細節動手腳。」</p>
+        </aside>
 
         {/* 證物袋：視窗外的右側獨立面板 */}
         {!done && (
