@@ -151,7 +151,7 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
         } else {
           const p = spotPt('libcomputer');
           if (p) g.pointAt(p, { hint: '請點擊電腦，查看你的採證結果與總分等級', placement: 'bottom', pulse: true, id: 'libcomputer' });
-          else g.pointAt('#ibpf-computer-btn', { hint: '請點擊電腦，查看你的採證結果與總分等級', placement: 'top', pulse: true });
+          else g.hint('請點擊場景中的電腦，查看你的採證結果與總分等級');
         }
       } else if (step === 'interview') {
         if (sceneId !== 'hub') {
@@ -340,9 +340,9 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
               前往資料室，走到電腦前 →（請點上方「資料室」頁簽）
             </div>
           ) : (
-            <button type="button" id="ibpf-computer-btn" className="ibpf-primary" onClick={() => setShowResult(true)}>
-              點電腦查看採證結果 →
-            </button>
+            <div className="ibpf-primary ibpf-hint-static" aria-disabled="true">
+              點電腦查看採證結果 →（請點場景中的電腦）
+            </div>
           )}
         </div>
       )}
