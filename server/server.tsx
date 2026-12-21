@@ -190,6 +190,9 @@ async function paperHallucinate(req:IncomingMessage,res:ServerResponse):Promise<
         if(id&&aiText&&aiText!==origById[id]&&TYPE_SET.has(type))aiMap[id]={aiText,hallucinationType:type,errors:errs};
       }
     };
+    const hKey=createHash('sha256').update(JSON.stringify({lang,secs:sections.list.map((s:any)=>[s.id,s.originalText])})).digest('hex');
+    const hHit=respCache.get(hKey);
+    if(hHit){sendJson(res,200,hHit);return}
     try{
       if(modelCircuitOpen())throw new Error('circuit-open');
       // 改寫依據：前導教材「什麼是 AI 幻覺」（定義＋類型），讓模型用教材的框架與口吻改寫
@@ -201,15 +204,21 @@ async function paperHallucinate(req:IncomingMessage,res:ServerResponse):Promise<
         '改寫要求：用教材般簡單明瞭的口吻改寫摘取段；每段嵌入 2–3 處幻覺（對應上述類型），措辭呼應教材用詞；並回傳 errors＝你埋入的幻覺敘述原文陣列。',
       ].join('\n');
       const sys=await loadTool('hallucinator')+'\n\n'+teachRef;
-      const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({lang,sections:sections.list.map(({id,index,title,originalText})=>({id,index,title,originalText}))})}],{maxTokens:8000,temperature:0.9,timeoutMs:60000});
-      accept(parseJsonLoose(out));
-      // 缺漏段落再試一輪（只送缺的、較短超時），避免整批重送又被推理模型吃光 token
-      const missing=sections.list.filter((s:any)=>!aiMap[String(s.id)]);
-      if(missing.length&&Object.keys(aiMap).length){
-        const out2=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({lang,sections:missing.map(({id,index,title,originalText})=>({id,index,title,originalText}))})}],{maxTokens:4000,temperature:0.9,timeoutMs:30000});
-        accept(parseJsonLoose(out2));
-      }
-      noteModelOk();
+      // 逐段並行生成（並發 3）：單呼叫整批產出輸出 token 過大、推理模型耗數分鐘；
+      // 並行後总時間≈最慢一波，且單段失敗只影響該段（走 fallback），不再整批重送。
+      let hFails=0;
+      let hIdx=0;
+      const hWorker=async():Promise<void>=>{
+        while(hIdx<sections.list.length){
+          const s:any=sections.list[hIdx++];
+          try{
+            const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({lang,section:{id:s.id,index:s.index,title:s.title,originalText:s.originalText}})}],{maxTokens:2000,temperature:0.9,timeoutMs:60000});
+            accept(parseJsonLoose(out));
+          }catch(e){hFails++;logModelIssue('paper-hallucinate#'+s.id,e)}
+        }
+      };
+      await Promise.all(Array.from({length:Math.min(3,sections.list.length)},()=>hWorker()));
+      if(hFails===0)noteModelOk();else noteModelFail('paper-hallucinate','partial fails='+hFails);
     }catch(e){logModelIssue('paper-hallucinate',e);noteModelFail('paper-hallucinate',e&&e.message)}
     // 缺漏或無效的段落個別補 fallback；整份失敗時 aiMap 為空、全部走 fallback。
     const fb=hallucinateFallback(sections.list.map(({id,originalText})=>({id,originalText})),lang);
@@ -218,7 +227,9 @@ async function paperHallucinate(req:IncomingMessage,res:ServerResponse):Promise<
       return {...s,aiText:hit.aiText,hallucinationType:hit.hallucinationType,errors:Array.isArray((hit as any).errors)?(hit as any).errors:[]};
     });
     const allModel=sections.list.every((s:any)=>aiMap[s.id]);
-    sendJson(res,200,{lang,sections:out,source:allModel?'model':'fallback'});
+    const hPayload={lang,sections:out,source:allModel?'model':'fallback'};
+    respCache.set(hKey,hPayload);
+    sendJson(res,200,hPayload);
   }catch(e:any){if(/too large/.test(e.message))sendJson(res,413,{error:'請求過大'});else if(/JSON|Unexpected/.test(String(e)))sendJson(res,400,{error:'請求格式錯誤'});else sendJson(res,502,{error:e.message})}
 }
 
@@ -230,6 +241,9 @@ async function paperEvidence(req:IncomingMessage,res:ServerResponse):Promise<voi
     const sections=normalizeSections(parsed.sections,true);
     if(!sections.list.length){sendJson(res,400,{error:'請提供章節（sections）'});return}
     const lang=sections.lang;
+    const eKey=createHash('sha256').update(JSON.stringify({lang,secs:sections.list.map((s:any)=>[s.id,s.aiText||'',s.hallucinationType||''])})).digest('hex');
+    const eHit=respCache.get(eKey);
+    if(eHit){sendJson(res,200,eHit);return}
     let evMap:Record<string,{question:string;options:any[];explain:string}>={};
     try{
       if(modelCircuitOpen())throw new Error('circuit-open');
@@ -246,7 +260,9 @@ async function paperEvidence(req:IncomingMessage,res:ServerResponse):Promise<voi
     const fb=evidenceFallback(sections.list.map((s:any)=>({id:s.id,hallucinationType:s.hallucinationType||'',aiText:s.aiText||'',originalText:s.originalText||'',errors:Array.isArray(s.errors)?s.errors:[]})),lang);
     const out=sections.list.map((s:any)=>({...s,evidence:evMap[s.id]||fb[s.id]}));
     const allModel=sections.list.every((s:any)=>evMap[s.id]);
-    sendJson(res,200,{lang,sections:out,source:allModel?'model':'fallback'});
+    const ePayload={lang,sections:out,source:allModel?'model':'fallback'};
+    respCache.set(eKey,ePayload);
+    sendJson(res,200,ePayload);
   }catch(e:any){if(/too large/.test(e.message))sendJson(res,413,{error:'請求過大'});else if(/JSON|Unexpected/.test(String(e)))sendJson(res,400,{error:'請求格式錯誤'});else sendJson(res,502,{error:e.message})}
 }
 
@@ -317,6 +333,9 @@ function noteModelFail(tag:string,msg?:string):void{
   modelFailStreak++;
   if(modelFailStreak>=1)modelDownUntil=Date.now()+120000;
 }
+
+// ---- 端到端回應快取（同一份輸入秒回，穩定不受模型狀態影響）----
+const respCache=new Map<string,any>();
 
 // ---- macOS Vision OCR（server/ocr-pdf.swift）----
 // 文字層損壞的 PDF（CID 字型缺 ToUnicode、pdf.js 抽不出中文）改用 OCR：
@@ -438,3 +457,6 @@ if(p==='/api/paper-hallucinate'){if(req.method!=='POST'){res.writeHead(405).end(
 if(p==='/api/paper-evidence'){if(req.method!=='POST'){res.writeHead(405).end();return}await paperEvidence(req,res);return}
 res.writeHead(404).end();return}
 await serveStatic(req,res,p)}catch{res.writeHead(404).end()}}).listen(port,'127.0.0.1',()=>console.log(`http://127.0.0.1:${port}`));
+
+// 開機暖機：預熱模型連線，第一次上傳不背冷啟動延遲（失敗不影響啟動）
+chatCompletion([{role:'user',content:'ping'}],{maxTokens:8,temperature:0,timeoutMs:20000}).catch(()=>{});
