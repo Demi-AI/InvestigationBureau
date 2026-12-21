@@ -119,11 +119,6 @@ export default function HistoryPanel() {
               <button className="ibh-fp" onClick={() => enterFirstPerson()}>
                 ◉ 進入第一人稱觀看
               </button>
-              {sum.count ? (
-                <button className="ibh-clear" onClick={() => { clearSessions(); setSessions(loadSessions()); }}>
-                  🗑 清空全部
-                </button>
-              ) : null}
             </div>
           </div>
 
@@ -169,6 +164,13 @@ export default function HistoryPanel() {
             </ul>
           )}
         </div>
+        {sum.count ? (
+          <div className="ibh-footer">
+            <button className="ibh-clear" onClick={() => { clearSessions(); setSessions(loadSessions()); }}>
+              🗑 清空全部
+            </button>
+          </div>
+        ) : null}
       </section>
     </div>
   );
