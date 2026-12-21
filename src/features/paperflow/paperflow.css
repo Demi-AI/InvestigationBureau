@@ -487,3 +487,10 @@
   animation: ibpq-float 5.5s ease-in-out infinite;
   user-select: none;
 }
+
+/* 純提示、不可點擊（2026-12-22 用户：场景切换由玩家点页签） */
+.ibpf-hint-static {
+  pointer-events: none;
+  opacity: 0.85;
+  cursor: default;
+}

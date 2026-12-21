@@ -305,9 +305,9 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
           <h2>教室 · 黑板</h2>
           <p>論文《{data.title}》已分成 {data.sections.length} 段貼上黑板。</p>
           {!atBoard ? (
-            <button type="button" id="ibpf-to-classroom-btn" className="ibpf-primary" onClick={() => setAtBoard(true)}>
-              前往教室，走到黑板前 →
-            </button>
+            <div className="ibpf-primary ibpf-hint-static" aria-disabled="true">
+              前往教室，走到黑板前 →（請點上方「教室」頁簽）
+            </div>
           ) : (
             <button type="button" id="ibpf-blackboard-btn" className="ibpf-primary" onClick={() => { setStep('blackboard'); setShowBoard(true); }}>
               點黑板，開始逐段核對 →
