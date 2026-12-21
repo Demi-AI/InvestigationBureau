@@ -107,7 +107,7 @@ export default function App() {
     if (phase !== 'game' || paperMode || showTeach) return;
     // 腳本：進調查局後手指指「場景裡的電腦」，請玩家點它上傳論文；
     // 引擎未就緒時重試幾次，最後退回選單按钮。
-    // 手指持續跟隨：每 500ms 重算電腦熱點投影；換場景／走動后不会停在旧位置
+    // 手指持續跟隨：每 500ms 重算電腦熱點投影；換場景／走動後不會停在舊位置
     let timer = 0;
     const tick = () => {
       const g = (window as any).IBGuide;
@@ -117,7 +117,7 @@ export default function App() {
       if (p && p.visible) {
         g?.pointAt({ x: p.x, y: p.y }, { hint: '點擊這台電腦，上傳你的第一篇論文', placement: 'bottom', pulse: true, id: 'report' });
       } else {
-        // 电脑不在当前场景：收手指＋文字提示（入口在场景电脑，换场景自然找不到）
+        // 電腦不在當前場景：收手指＋文字提示（入口在場景電腦，换场景自然找不到）
         g?.hide();
       }
       timer = window.setTimeout(tick, 500);

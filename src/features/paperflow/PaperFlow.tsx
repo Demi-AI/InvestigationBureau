@@ -44,7 +44,7 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
   // classroom／library：玩家是否已「走到定點」（監聽場景事件或按按钮模擬）
   const [atBoard, setAtBoard] = useState(false);
   const [atComputer, setAtComputer] = useState(false);
-  // 当前场景 id：手指指引要随场景切换重算投影
+  // 當前場景 id：手指指引要隨場景切換重算投影
   const [sceneId, setSceneId] = useState('hub');
   // 視窗開關
   const [showBoard, setShowBoard] = useState(false);
@@ -106,8 +106,8 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
   }, [step, atComputer]);
 
   // 指引系統：每一步用手指指標指向要點的元素＋右下角小提醒視窗（文案照腳本）。
-  // 手指是「持續跟隨」的：每 500ms 重算 3D 熱點投影＋场景切换时重定位，
-  // 目標不可見时收起——換场景後不會再看到手停舊位置。
+  // 手指是「持續跟隨」的：每 500ms 重算 3D 熱點投影＋場景切換時重定位，
+  // 目標不可見時收起——換場景後不會再看到手停舊位置。
   useEffect(() => {
     const g = (window as any).IBGuide;
     if (!g) return;
