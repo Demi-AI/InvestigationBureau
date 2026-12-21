@@ -247,6 +247,7 @@ export function createScene3D() {
   let tooltipEl = null;
   let hintEl = null;
   let modeBtn = null;
+  let teachBtn = null;
   let crosshairEl = null;
   let epromptEl = null; // 第一人稱「按 E」提示（準星下方）
   let currentId = null;
@@ -1246,6 +1247,7 @@ export function createScene3D() {
     wrap._img = img;
     wrap._spots = spots;
     if (modeBtn) modeBtn.hidden = true;
+    if (teachBtn) teachBtn.hidden = true;
     if (hintEl) hintEl.textContent = '點擊物件調查（本機不支援 WebGL，已改用平面模式）';
     const pending = IB_SCENES3D.find((s) => s.id === currentId);
     if (pending) applySceneFallback(pending);
@@ -1310,6 +1312,12 @@ export function createScene3D() {
       if (fpWanted) exitFP();
       else enterFP();
     });
+    // 教材入口：點開前導教材「什麼是 AI 幻覺」（App 監聽 ib:show-teach 開 Prequel）
+    teachBtn = makeEl('button', 'ib3d-teach', '📖 什麼是 AI 幻覺');
+    teachBtn.type = 'button';
+    teachBtn.addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('ib:show-teach'));
+    });
     // 十字準星與「按 E」提示：純 CSS 繪製（樣式見 scene3d.css）。
     crosshairEl = makeEl('div', 'ib3d-crosshair');
     crosshairEl.hidden = true;
@@ -1320,6 +1328,7 @@ export function createScene3D() {
     stageEl.appendChild(tooltipEl);
     stageEl.appendChild(hintEl);
     stageEl.appendChild(modeBtn);
+    stageEl.appendChild(teachBtn);
     stageEl.appendChild(crosshairEl);
     stageEl.appendChild(epromptEl);
     rootEl.appendChild(stageEl);

@@ -419,6 +419,35 @@
   transform: rotate(0.6deg);
 }
 
+/* 教材入口：同款牛皮紙案卷夾，疊在「進入第一人稱」下面。 */
+.ib3d-teach {
+  display: block;
+  width: max-content;
+  margin-top: 6px;
+  position: relative;
+  border: 1px solid #8a6b3c;
+  border-radius: 2px 6px 3px 3px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 36%),
+    linear-gradient(180deg, #dcc494, #c0a273);
+  color: #4a3517;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow:
+    0 2px 0 #8a6b3c,
+    0 7px 14px rgba(4, 10, 14, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  transform: rotate(-0.9deg);
+  transition: filter 0.15s ease, transform 0.15s ease;
+  cursor: pointer;
+  padding: 6px 14px;
+  font-family: inherit;
+  font-size: 13px;
+}
+.ib3d-teach:hover {
+  filter: brightness(1.06);
+  transform: rotate(-0.9deg) translateY(-1px);
+}
+
 /* 上緣凸起的標籤（案卷夾的指槽片）。 */
 .actions button[data-open='evidence']::before,
 .actions button[data-open='verdict']::before,

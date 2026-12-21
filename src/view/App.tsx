@@ -15,6 +15,14 @@ export default function App() {
     localStorage.getItem('hbi-prequel-done') ? 'game' : 'prequel',
   );
   const [paperMode, setPaperMode] = useState(false);
+  // 教材檢視模式（3D 桌面「什麼是 AI 幻覺」按钮點開）
+  const [showTeach, setShowTeach] = useState(false);
+
+  useEffect(() => {
+    const onShowTeach = () => setShowTeach(true);
+    window.addEventListener('ib:show-teach', onShowTeach);
+    return () => window.removeEventListener('ib:show-teach', onShowTeach);
+  }, []);
 
   // 前導畫面看完 → 進入遊戲
   useEffect(() => {
@@ -31,13 +39,13 @@ export default function App() {
     const onGrade = (e: Event) => {
       const d: any = (e as CustomEvent).detail || {};
       const total = Number(d.total) || 0;
-      const wrong = Number(d.wrong) || 0;
+      const correct = Number(d.correct) || 0;
       try {
         recordSession({
           kind: 'paper',
           caseIndex: 0,
           title: '論文核對任務',
-          score: Math.max(0, total - wrong),
+          score: correct,
           total,
           grade: d.grade,
           details: [],
@@ -87,6 +95,8 @@ export default function App() {
       )}
       {/* 前導畫面：第一次進入先看 AI 幻覺教學 */}
       {phase === 'prequel' && <Prequel onFinish={() => setPhase('game')} />}
+      {/* 教材檢視模式：3D 桌面「什麼是 AI 幻覺」按钮點開，可離開返回 */}
+      {showTeach && <Prequel onExit={() => setShowTeach(false)} onFinish={() => setShowTeach(false)} />}
     </div>
   );
 }

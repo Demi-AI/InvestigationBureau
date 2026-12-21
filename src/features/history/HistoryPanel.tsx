@@ -24,7 +24,6 @@ import {
   removeSession,
   summarize,
 } from './history.tsx';
-import Prequel from '../prequel/Prequel.tsx';
 import type { HistorySession } from './history.tsx';
 
 // 對主流程暴露的紀錄寫入 API（結案時呼叫）。
@@ -40,7 +39,6 @@ const GRADE_DESC: Record<string, string> = {
 /** 歷史紀錄瀏覽面板（預設收起）。 */
 export default function HistoryPanel() {
   const [open, setOpen] = useState(false);
-  const [showTeach, setShowTeach] = useState(false);
   const [sessions, setSessions] = useState<HistorySession[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -98,10 +96,6 @@ export default function HistoryPanel() {
   const sum = summarize(sessions);
   const selected = sessions.find((s) => s.id === selectedId) || null;
 
-  if (showTeach) {
-    return <Prequel onExit={() => setShowTeach(false)} onFinish={() => setShowTeach(false)} />;
-  }
-
   if (!open) return null;
 
   return (
@@ -124,9 +118,6 @@ export default function HistoryPanel() {
             <div className="ibh-toolbar-actions">
               <button className="ibh-fp" onClick={() => enterFirstPerson()}>
                 ◉ 進入第一人稱觀看
-              </button>
-              <button className="ibh-fp ibh-teach" onClick={() => setShowTeach(true)}>
-                📖 觀看：什麼是 AI 幻覺
               </button>
               {sum.count ? (
                 <button className="ibh-clear" onClick={() => { clearSessions(); setSessions(loadSessions()); }}>

@@ -54,7 +54,8 @@ export default function BlackboardWindow({ sections, onFinish, onClose }: Props)
       // 全部核完：結算並派發 'ib:flow-grade'（答錯率分級）
       const rate = wrongRateOf(next, sections);
       const grade = gradeOf(rate);
-      window.dispatchEvent(new CustomEvent(EVT_FLOW_GRADE, { detail: { grade, rate, total } }));
+      const correctN = next.filter((r) => r.correct).length;
+      window.dispatchEvent(new CustomEvent(EVT_FLOW_GRADE, { detail: { grade, rate, total, correct: correctN } }));
       onFinish(next);
     } else {
       setCursor((c) => Math.min(c + 1, total - 1));
