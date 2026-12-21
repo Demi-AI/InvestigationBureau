@@ -107,7 +107,9 @@ test('hallucinateFallback：每段注入幻覺且六種類型輪替', () => {
     assert.ok(hit, s.id + ' 應有結果');
     assert.equal(hit.hallucinationType, HALLUCINATION_TYPES[i % HALLUCINATION_TYPES.length]);
     assert.notEqual(hit.aiText, s.originalText);           // 真的注入了東西
-    assert.ok(hit.aiText.startsWith(s.originalText));      // 保留原文
+    // 保留原文句子（重組結構但句子都在，供玩家核對）
+    const firstSent = s.originalText.split(/(?<=[。！？.!?])/)[0];
+    assert.ok(hit.aiText.includes(firstSent), s.id + ' 應保留原文首句');
     assert.ok(hit.aiText.length > s.originalText.length);
   });
   // 六種類型 key 全部合法

@@ -23,13 +23,14 @@ guard let doc = PDFDocument(url: url) else {
   exit(2)
 }
 let pageCount = min(doc.pageCount, maxPages)
-var output = ""
 
+// 第一階段（串行）：把每頁轉成點陣圖。渲染很快，平行化收益小。
+var images: [CGImage?] = Array(repeating: nil, count: pageCount)
 for i in 0..<pageCount {
   guard let page = doc.page(at: i), let cgPage = page.pageRef else { continue }
   let box = cgPage.getBoxRect(.mediaBox)
   guard box.width > 0, box.height > 0 else { continue }
-  let scale: CGFloat = 2.0 // ~144 DPI，OCR 夠用又不會太慢
+  let scale: CGFloat = 2.0 // ~144 DPI，OCR 準確度優先
   let w = Int(box.width * scale)
   let h = Int(box.height * scale)
   guard let ctx = CGContext(
@@ -42,24 +43,34 @@ for i in 0..<pageCount {
   ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
   ctx.scaleBy(x: scale, y: scale)
   ctx.drawPDFPage(cgPage)
-  guard let img = ctx.makeImage() else { continue }
+  images[i] = ctx.makeImage()
+}
 
+// 第二階段（平行）：Vision OCR 每頁互不依賴，平行跑大幅縮短總時間。
+// 多執行緒寫同一個 Swift Array 是 data race，回填用 NSLock 保護；
+// 空頁跳過（與串行版語意完全一致），輸出內容與串行版相同。
+let lock = NSLock()
+var texts = [String](repeating: "", count: pageCount)
+DispatchQueue.concurrentPerform(iterations: pageCount) { i in
+  guard let img = images[i] else { return }
   let request = VNRecognizeTextRequest()
   request.recognitionLevel = .accurate
   request.recognitionLanguages = ["zh-Hant", "en-US"]
   request.usesLanguageCorrection = true
   let handler = VNImageRequestHandler(cgImage: img, options: [:])
+  var pageText = ""
   do {
     try handler.perform([request])
-    let pageText = (request.results ?? [])
+    pageText = (request.results ?? [])
       .compactMap { $0.topCandidates(1).first?.string }
       .joined(separator: "\n")
-    if !pageText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-      output += pageText + "\n\n"
-    }
   } catch {
-    continue
+    pageText = ""
   }
+  lock.lock()
+  texts[i] = pageText
+  lock.unlock()
 }
+let output = texts.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.joined(separator: "\n\n")
 
 print(output)

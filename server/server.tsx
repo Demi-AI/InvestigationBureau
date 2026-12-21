@@ -11,6 +11,7 @@ import {stat,readFile,writeFile,unlink} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import {tmpdir} from 'node:os';
 import {spawn} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {segmentFallback,hallucinateFallback,evidenceFallback,detectLang,HALLUCINATION_TYPES} from '../src/data/paper-flow.tsx';
 import {toTraditional} from './simp2trad.tsx';
 
@@ -83,7 +84,7 @@ async function paperSections(req:IncomingMessage,res:ServerResponse):Promise<voi
     }
     try{
       const sys=await loadTool('paper-reader');
-      const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:'請切分以下論文：\n\n'+text.slice(0,120000)}],{maxTokens:3000,temperature:0.3,timeoutMs:60000});
+      const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:'請切分以下論文：\n\n'+text.slice(0,120000)}],{maxTokens:3000,temperature:0.3,timeoutMs:30000});
       const data=parseJsonLoose(out);
       const raw=Array.isArray(data?.sections)?data.sections:[];
       let sections=raw.map((s:any,i:number)=>({id:'sec-'+(i+1),index:i+1,title:String(s?.title||'').trim()||('段落 '+(i+1)),originalText:String(s?.originalText||'')})).filter((s:any)=>s.originalText.trim());
@@ -124,13 +125,24 @@ async function paperHallucinate(req:IncomingMessage,res:ServerResponse):Promise<
     if(!sections.list.length){sendJson(res,400,{error:'請提供章節（sections）'});return}
     const lang=sections.lang;
     let aiMap:Record<string,{aiText:string;hallucinationType:string}>={};
-    try{
-      const sys=await loadTool('hallucinator');
-      const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({lang,sections:sections.list.map(({id,index,title,originalText})=>({id,index,title,originalText}))})}],{maxTokens:3000,temperature:0.9,timeoutMs:60000});
-      const data=parseJsonLoose(out);
+    const origById:Record<string,string>={};
+    for(const s of sections.list)origById[String(s.id)]=String(s.originalText||'').trim();
+    const accept=(data:any)=>{
       for(const s of Array.isArray(data?.sections)?data.sections:[]){
         const id=String(s?.id||'');const aiText=String(s?.aiText||'').trim();const type=String(s?.hallucinationType||'');
-        if(id&&aiText&&TYPE_SET.has(type))aiMap[id]={aiText,hallucinationType:type};
+        // 拒收「照抄原文」：右欄必須是埋了幻覺的另一份報告，不能跟左欄一樣
+        if(id&&aiText&&aiText!==origById[id]&&TYPE_SET.has(type))aiMap[id]={aiText,hallucinationType:type};
+      }
+    };
+    try{
+      const sys=await loadTool('hallucinator');
+      const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({lang,sections:sections.list.map(({id,index,title,originalText})=>({id,index,title,originalText}))})}],{maxTokens:8000,temperature:0.9,timeoutMs:35000});
+      accept(parseJsonLoose(out));
+      // 缺漏段落再試一輪（只送缺的、較短超時），避免整批重送又被推理模型吃光 token
+      const missing=sections.list.filter((s:any)=>!aiMap[String(s.id)]);
+      if(missing.length&&Object.keys(aiMap).length){
+        const out2=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({lang,sections:missing.map(({id,index,title,originalText})=>({id,index,title,originalText}))})}],{maxTokens:4000,temperature:0.9,timeoutMs:15000});
+        accept(parseJsonLoose(out2));
       }
     }catch(e){logModelIssue('paper-hallucinate',e)}
     // 缺漏或無效的段落個別補 fallback；整份失敗時 aiMap 為空、全部走 fallback。
@@ -155,7 +167,7 @@ async function paperEvidence(req:IncomingMessage,res:ServerResponse):Promise<voi
     let evMap:Record<string,{question:string;options:any[];explain:string}>={};
     try{
       const sys=await loadTool('evidence-maker');
-      const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({lang,sections:sections.list})}],{maxTokens:3000,temperature:0.5,timeoutMs:60000});
+      const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({lang,sections:sections.list})}],{maxTokens:3000,temperature:0.5,timeoutMs:30000});
       const data=parseJsonLoose(out);
       for(const s of Array.isArray(data?.evidences)?data.evidences:[]){
         const id=String(s?.sectionId||'');const question=String(s?.question||'').trim();const explain=String(s?.explain||'').trim();
@@ -226,6 +238,8 @@ async function interviewWrong(req:IncomingMessage,res:ServerResponse):Promise<vo
 
 // 錯題摘要快取（key=錯題清單 JSON）：同一輪訪談不重複呼叫 wrong-summarizer
 const summaryCache=new Map<string,string>();
+// OCR 結果快取（key=PDF sha256）：同一份檔案重複上傳時秒回，內容完全相同
+const ocrCache=new Map<string,string>();
 
 const OCR_BIN=resolve(root,'server','.ocr-pdf-bin');
 const OCR_SRC=resolve(root,'server','ocr-pdf.swift');
@@ -265,6 +279,10 @@ async function pdfOcr(req:IncomingMessage,res:ServerResponse):Promise<void>{
     const buf=Buffer.from(b64,'base64');
     if(!buf.length){sendJson(res,400,{error:'PDF 內容無法解析'});return}
     const maxPages=Math.min(Number(parsed.maxPages)||25,40);
+    // 快取：同一份 PDF＋同一頁數讀過就秒回——demo 重複上傳不用等 OCR；內容零損失
+    const hash=createHash('sha256').update(buf).update('|'+maxPages).digest('hex');
+    const cached=ocrCache.get(hash);
+    if(cached){sendJson(res,200,{text:cached,source:'ocr-cache'});return}
     const tmp=resolve(tmpdir(),`ib-ocr-${Date.now()}.pdf`);
     await writeFile(tmp,buf);
     let text='';
@@ -273,6 +291,8 @@ async function pdfOcr(req:IncomingMessage,res:ServerResponse):Promise<void>{
     if(!text.trim())text=await runCmd('swift',[OCR_SRC,tmp,String(maxPages)]);
     try{await unlink(tmp)}catch{}
     if(!text.trim()){console.log('[pdf-ocr] EMPTY text, binReady=',ocrBinReady);sendJson(res,502,{error:'OCR 讀取失敗（請確認 macOS Vision 可用）'});return}
+    if(ocrCache.size>=5)ocrCache.clear();
+    ocrCache.set(hash,text.trim());
     console.log('[pdf-ocr] ok textLen=',text.length);
     sendJson(res,200,{text:text.trim(),source:'ocr'});
   }catch(e:any){
