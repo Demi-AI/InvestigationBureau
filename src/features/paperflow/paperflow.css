@@ -139,14 +139,14 @@
 .ibpf-portrait-archivist { background: #6f8f86; color: #0c1f1a; }
 /* 角色立繪圖（教師／檔案管理員） */
 .ibpf-portrait-img {
-  width: 92px;
+  width: 100%;
   height: auto;
   margin: 0 auto 8px;
   display: block;
-  border-radius: 10px;
-  border: 1px solid #cda97655;
-  box-shadow: 0 6px 18px #06131b99;
-  object-fit: cover;
+  border: none; /* 人物完全沒有底匡 */
+  border-radius: 0;
+  box-shadow: none;
+  object-fit: contain;
 }
 .ibpf-teacher strong,
 .ibpf-archivist strong { font-size: 13px; letter-spacing: 1px; color: #e9c98b; }
@@ -472,6 +472,11 @@
   display: block;
   width: 100%;
   max-height: 82dvh;
+}
+/* 黑板／結果窗旁人物不用那麼高 */
+.ibpf-teacher .ibpf-portrait-stage img,
+.ibpf-archivist .ibpf-portrait-stage img {
+  max-height: 46dvh;
   object-fit: contain;
   filter: drop-shadow(0 18px 26px #02090ccc) drop-shadow(0 0 22px #dbc08b30);
   animation: ibpq-float 5.5s ease-in-out infinite;
