@@ -33,10 +33,11 @@ function isTextFile(name: string): boolean {
 
 /** PaperFlow：論文核對主流程（default export，整合階段由 App.tsx 接線）。
  *  entry：3D 熱點入口（App 監聽熱點事件後带入 {step,nonce}），nonce 變化觸發一次跳步。 */
-export default function PaperFlow({ entry }: { entry?: { step: FlowStep; nonce: number } | null } = {}) {
-  const [step, setStep] = useState<FlowStep>('upload');
-  const [data, setData] = useState<PaperFlowData | null>(null);
-  const [results, setResults] = useState<CheckResult[]>([]);
+export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep; nonce: number } | null; resume?: { step: FlowStep; data: PaperFlowData | null; results: CheckResult[] } | null } = {}) {
+  // resume：× 卸載期間 App 暫存的進度（重掛時接回，進度不遺失）
+  const [step, setStep] = useState<FlowStep>(resume?.step ?? 'upload');
+  const [data, setData] = useState<PaperFlowData | null>(resume?.data ?? null);
+  const [results, setResults] = useState<CheckResult[]>(resume?.results ?? []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -89,16 +90,16 @@ export default function PaperFlow({ entry }: { entry?: { step: FlowStep; nonce: 
     };
     const hint = (text: string) => window.dispatchEvent(new CustomEvent('ib:scene-hint', { detail: { text } }));
     if (step === 'classroom') {
-      // 腳本：上傳後視窗自動切換到教室；抵達後手指指黑板
+      // 腳本：上傳後視窗自動切換到教室；收掉 dock 窗回場景，手指指黑板等玩家點
       go('school');
       hint(atBoard ? '請點擊面前的黑板，開始逐段核對' : '正在切換到教室……');
+    } else if (step === 'interview') {
+      go('hub');
+      hint('請點擊圓桌，開始追問訪談');
     } else if (step === 'blackboard') {
       hint('比對黑板左右兩欄：左邊原文、右邊 AI 幻覺版；證物袋請勾出所有錯誤敘述');
     } else if (step === 'library') {
       hint(atComputer ? '點擊圖書館電腦查看採證結果報告' : '請點上方「資料室」頁簽，到圖書館');
-    } else if (step === 'interview') {
-      go('hub');
-      hint('圓桌訪談者想追問你判讀錯的段落——點擊圓桌開始');
     }
   }, [step, atComputer]);
 
@@ -149,6 +150,11 @@ export default function PaperFlow({ entry }: { entry?: { step: FlowStep; nonce: 
     }, 90);
     return () => clearTimeout(t);
   }, [step, atBoard, atComputer]);
+
+  // 進度暫存：派發 'ib:flow-state' 供 App 在卸載期間保存
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('ib:flow-state', { detail: { step, data, results } }));
+  }, [step, data, results]);
 
   // 離開論文模式時收起指引
   useEffect(() => () => { (window as any).IBGuide?.hide(); }, []);

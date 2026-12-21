@@ -830,6 +830,11 @@ export function createScene3D() {
 
     // 查閱桌＋『校內試辦紀錄』資料夾。
     addDesk(-0.8, 1.1, 2.6, 1.3);
+
+    // 圖書館電腦：查閱桌上的 CRT＝採證結果熱點。
+    const comp = addCRT(-0.8, 0.78, 1.1, 0.35);
+    const libSpot = spotOf('libcomputer');
+    if (libSpot && comp.userData.screen) registerHotspot(comp.userData.screen, libSpot);
     const folder = new THREE.Mesh(
       new THREE.BoxGeometry(0.62, 0.05, 0.46),
       mat(0xd6a967, 0.9, { emissive: new THREE.Color(0xc9a959), emissiveIntensity: 0.16 }),
@@ -859,6 +864,8 @@ export function createScene3D() {
     );
     chalkboard.position.set(0, 2.15, -4.88);
     roomGroup.add(chalkboard);
+    // 黑板熱點：點黑板開逐段核對
+    registerHotspot(chalkboard, spotOf('blackboard'));
     const chalkSign = makeSign('試辦班', 1.1, 0.3);
     chalkSign.position.set(-1.3, 2.5, -4.8);
     roomGroup.add(chalkSign);

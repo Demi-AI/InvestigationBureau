@@ -20,6 +20,14 @@ export default function App() {
   const [showTeach, setShowTeach] = useState(false);
   // 3D 熱點入口：點電腦／黑板／圓桌／圖書館電腦 → 開啟論文流程對應步驟
   const [paperEntry, setPaperEntry] = useState<{ step: FlowStep; nonce: number } | null>(null);
+  // 論文流程進度暫存（× 卸載期間保存，重掛接回）
+  const [flowResume, setFlowResume] = useState<{ step: FlowStep; data: any; results: any } | null>(null);
+
+  useEffect(() => {
+    const onState = (e: Event) => setFlowResume((e as CustomEvent).detail || null);
+    window.addEventListener('ib:flow-state', onState);
+    return () => window.removeEventListener('ib:flow-state', onState);
+  }, []);
 
   useEffect(() => {
     const open = (step: FlowStep) => { setPaperMode(true); setPaperEntry({ step, nonce: Date.now() }); };
@@ -30,13 +38,16 @@ export default function App() {
     };
     const onBoard = () => open('blackboard');
     const onRound = () => open('interview');
+    const onClosePaper = () => setPaperMode(false);
     window.addEventListener('scene:item', onItem);
     window.addEventListener('ib:board', onBoard);
     window.addEventListener('ib:roundtable', onRound);
+    window.addEventListener('ib:close-paper', onClosePaper);
     return () => {
       window.removeEventListener('scene:item', onItem);
       window.removeEventListener('ib:board', onBoard);
       window.removeEventListener('ib:roundtable', onRound);
+      window.removeEventListener('ib:close-paper', onClosePaper);
     };
   }, []);
 
@@ -125,7 +136,7 @@ export default function App() {
       {/* 論文核對流程（全畫面視窗） */}
       {paperMode && (
         <div className="ibpf-mode-wrap">
-          <PaperFlow entry={paperEntry} />
+          <PaperFlow entry={paperEntry} resume={flowResume} />
           {/* 視窗右側的鑑識教官 3D 立繪 */}
           <img className="ibpf-teach-portrait" src="/assets/characters/instructor-full.webp" alt="鑑識教官" />
           <button className="ibpf-mode-close" aria-label="關閉論文核對" onClick={() => setPaperMode(false)}>×</button>
