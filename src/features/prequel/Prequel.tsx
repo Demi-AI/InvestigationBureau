@@ -1,5 +1,5 @@
 // Prequel.tsx — 前導畫面（幻覺調查局）：AI 幻覺入門教學
-// 玩家進入遊戲先看到「你知道 AI 幻覺是什麼嗎？」：鑑識教官（林教官）在 3D 感舞台旁說明，
+// 玩家進入遊戲先看到「你知道 AI 幻覺是什麼嗎？」：鑑識教官（鄭教官）在 3D 感舞台旁說明，
 // 內容來自 HALLUCINATION_INTRO（feat/research 研究資料，見 hallucination-intro.ts），
 // 分頁呈現、一頁一個重點；底部「下一步」逐頁推進，最後一頁「進入調查局 →」。
 // 完成時派發 window CustomEvent 'ib:prequel-done'（主流程監聽後接進主畫面）。
@@ -98,11 +98,11 @@ export default function Prequel({ onFinish, onExit }: PrequelProps) {
           <img
             className="ibpq-instructor-img"
             src="/assets/characters/instructor-full.webp"
-            alt="鑑識教官 林教官"
+            alt="鑑識教官 鄭教官"
             draggable={false}
           />
           <div className="ibpq-nameplate">
-            <strong>鑑識教官・林教官</strong>
+            <strong>鑑識教官・鄭教官</strong>
             <span>幻覺調查局 訓練主任</span>
           </div>
           <p className="ibpq-speech" key={page.id}>

@@ -119,7 +119,7 @@ export const IB_SCENES3D: readonly Scene3D[] = Object.freeze([
     image: SCENE_ART_3D.hub,
     hotspots: Object.freeze<readonly Hotspot3D[]>([
       { id: 'report', label: '調查電腦（上傳論文）', kind: 'paper', pos: [-0.9, 1.12, 0.5], pctX: 57, pctY: 80, event: 'scene:item', detail: 'report', collect: false },
-      { id: 'npc-instructor', label: '林教官', kind: 'standee', npc: 'instructor', pos: [-3.2, 1.0, -1.2], pctX: 27, pctY: 42, event: 'ib:talk', detail: { npc: 'instructor' }, collect: false },
+      { id: 'npc-instructor', label: '鄭教官', kind: 'standee', npc: 'instructor', pos: [-3.2, 1.0, -1.2], pctX: 27, pctY: 42, event: 'ib:talk', detail: { npc: 'instructor' }, collect: false },
       { id: 'roundtable', label: '圓桌訪談', kind: 'marker', pos: [0, 0.78, 2.8], pctX: 44, pctY: 88, event: 'ib:roundtable', detail: null, collect: false },
     ]),
   },
@@ -791,7 +791,7 @@ export function createScene3D() {
 
     // 案件證據板已移除（使用者要求）
 
-    // 『林教官』立牌。
+    // 『鄭教官』立牌。
     addStandee(spotOf('npc-instructor'), -3.2, -1.2, 0.55);
 
     // 側牆書櫃＋裝飾畫框。
