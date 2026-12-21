@@ -82,16 +82,29 @@ export default function App() {
 
   // 進入遊戲後：指引手指指向「開始論文調查」
   useEffect(() => {
-    if (phase !== 'game' || paperMode) return;
-    const t = setTimeout(() => {
-      (window as any).IBGuide?.pointAt('#start-paper-btn', {
-        hint: '點擊這裡，開始你的第一篇論文調查',
-        placement: 'top',
-        pulse: true,
-      });
-    }, 700);
-    return () => clearTimeout(t);
-  }, [phase, paperMode]);
+    if (phase !== 'game' || paperMode || showTeach) return;
+    // 腳本：進調查局後手指指「場景裡的電腦」，請玩家點它上傳論文；
+    // 引擎未就緒時重試幾次，最後退回選單按钮。
+    let tries = 0;
+    const tick = () => {
+      const g = (window as any).IBGuide;
+      const eng = (window as any).IBScene3D;
+      let p: any = null;
+      try { p = eng?.hotspotScreenPos?.('report'); } catch { p = null; }
+      if (p && p.visible) {
+        g?.pointAt({ x: p.x, y: p.y }, { hint: '點擊這台電腦，上傳你的第一篇論文', placement: 'bottom', pulse: true });
+        return;
+      }
+      if (tries >= 6) {
+        g?.pointAt('#start-paper-btn', { hint: '點擊這裡，開始你的第一篇論文調查', placement: 'top', pulse: true });
+        return;
+      }
+      tries += 1;
+      timer = window.setTimeout(tick, 700);
+    };
+    let timer = window.setTimeout(tick, 700);
+    return () => window.clearTimeout(timer);
+  }, [phase, paperMode, showTeach]);
 
   return (
     <div id="game">

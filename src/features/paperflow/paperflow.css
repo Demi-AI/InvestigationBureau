@@ -79,8 +79,9 @@
 .ibpf-mask {
   position: absolute;
   inset: 0;
-  background: #041218b9;
-  backdrop-filter: blur(3px);
+  /* 半透明：3D 場景在背後仍可見（場景化體驗） */
+  background: #04121847;
+  backdrop-filter: blur(1px);
 }
 .ibpf-stage {
   position: relative;
@@ -348,14 +349,19 @@
   inset: 0;
   z-index: 50;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  overflow: auto;
+  align-items: stretch;
+  justify-content: flex-end;
+  padding: 16px;
+  overflow: hidden;
+  pointer-events: none;
+  background: transparent;
   background: radial-gradient(120% 120% at 50% 0%, #0e2a33f2 0%, #071a20fa 100%);
 }
 .ibpf-mode-wrap .ibpf-root {
-  width: min(960px, 100%);
+  width: min(560px, 48vw);
+  max-height: 100%;
+  overflow: auto;
+  pointer-events: auto;
   display: flex;
   flex-direction: column;
   gap: 16px;
