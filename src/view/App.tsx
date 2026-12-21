@@ -104,7 +104,7 @@ export default function App() {
       let p: any = null;
       try { p = eng?.hotspotScreenPos?.('report'); } catch { p = null; }
       if (p && p.visible) {
-        g?.pointAt({ x: p.x, y: p.y }, { hint: '點擊這台電腦，上傳你的第一篇論文', placement: 'bottom', pulse: true });
+        g?.pointAt({ x: p.x, y: p.y }, { hint: '點擊這台電腦，上傳你的第一篇論文', placement: 'bottom', pulse: true, id: 'report' });
       } else {
         // 电脑不在当前场景：收手指＋文字提示（入口在场景电脑，换场景自然找不到）
         g?.hide();

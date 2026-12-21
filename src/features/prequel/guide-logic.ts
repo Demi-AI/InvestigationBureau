@@ -11,6 +11,8 @@ export type GuidePlacement = 'top' | 'bottom' | 'left' | 'right';
 
 /** pointAt 的可選項。 */
 export interface GuidePointOptions {
+  /** 目標識別 id：同 id 重指不重置抑制；換 id（新步驟）才重新顯示手指。 */
+  id?: string;
   /** 手指相對目標的位置，預設 'bottom'。 */
   placement?: GuidePlacement;
   /** 指向的同時顯示一句提醒文字（可選）。 */
@@ -55,6 +57,8 @@ export interface GuideEngine {
   pointAt(input: GuideTargetInput, opts?: GuidePointOptions): boolean;
   /** 顯示小提醒視窗（一句話指令）；空字串回傳 false。 */
   hint(text: string): boolean;
+  /** 只隱藏手指與目標（保留小提醒視窗）。 */
+  clearFinger(): void;
   /** 隱藏手指與小提醒視窗，清空狀態。 */
   hide(): void;
   /** 推進到下一步：清掉舊指向、顯示新提醒文字。 */
@@ -147,6 +151,11 @@ export function createGuideEngine(): GuideEngine {
       publish();
     },
 
+    clearFinger() {
+      state = { ...state, fingerVisible: false, target: null };
+      publish();
+    },
+
     next(text) {
       const t = typeof text === 'string' ? text.trim() : '';
       if (!t) return false;
@@ -170,6 +179,7 @@ export interface IBGuideApi {
   pointAt(input: GuideTargetInput, opts?: GuidePointOptions): boolean;
   hint(text: string): boolean;
   hide(): void;
+  clearFinger(): void;
   next(text: string): boolean;
 }
 

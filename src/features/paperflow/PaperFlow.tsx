@@ -132,7 +132,7 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
           g.pointAt('.ib3d-tab[data-scene="school"]', { hint: '請點上方「教室」頁簽，切換到教室', placement: 'bottom', pulse: true });
         } else {
           const p = spotPt('blackboard');
-          if (p) g.pointAt(p, { hint: '請走到黑板前，點擊黑板開始逐段核對', placement: 'bottom', pulse: true });
+          if (p) g.pointAt(p, { hint: '請走到黑板前，點擊黑板開始逐段核對', placement: 'bottom', pulse: true, id: 'blackboard' });
           else if (document.querySelector('#ibpf-blackboard-btn')) g.pointAt('#ibpf-blackboard-btn', { hint: '請走到黑板前，點擊黑板開始逐段核對', placement: 'top', pulse: true });
           else g.hint('請走到黑板前，點擊黑板開始逐段核對');
         }
@@ -143,12 +143,12 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
           g.pointAt('.ib3d-tab[data-scene="archive"]', { hint: '請點上方「資料室」頁簽，到圖書館', placement: 'bottom', pulse: true });
         } else {
           const p = spotPt('libcomputer');
-          if (p) g.pointAt(p, { hint: '請點擊電腦，查看你的採證結果與總分等級', placement: 'bottom', pulse: true });
+          if (p) g.pointAt(p, { hint: '請點擊電腦，查看你的採證結果與總分等級', placement: 'bottom', pulse: true, id: 'libcomputer' });
           else g.pointAt('#ibpf-computer-btn', { hint: '請點擊電腦，查看你的採證結果與總分等級', placement: 'top', pulse: true });
         }
       } else if (step === 'interview') {
         const p = spotPt('roundtable');
-        if (p) g.pointAt(p, { hint: '請點圓桌——教官、教師與檔案管理員想追問你判讀錯的段落', placement: 'bottom', pulse: true });
+        if (p) g.pointAt(p, { hint: '請點圓桌——教官、教師與檔案管理員想追問你判讀錯的段落', placement: 'bottom', pulse: true, id: 'roundtable' });
         else g.hint('請回到調查室圓桌，開始追問訪談。');
       } else if (step === 'done') {
         g.hide();
