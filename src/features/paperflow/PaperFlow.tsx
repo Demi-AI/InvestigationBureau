@@ -14,6 +14,7 @@ import {
   FLOW_HINTS,
   FLOW_SUBHINTS,
   extractPdfText,
+  isReadableText,
   nextStep,
   requestPaperUpload,
 } from './flow.ts';
@@ -99,11 +100,16 @@ export default function PaperFlow() {
           return;
         }
       } else {
-        setError('只支援 .txt／.md／.pdf 三种檔案。');
+        setError('只支援 .txt／.md／.pdf 三種檔案。');
         return;
       }
       if (!text.trim()) {
         setError('檔案內容是空的，換一篇論文試試。');
+        return;
+      }
+      // 可讀性檢查：擋下二進位垃圾（掃描檔殘留、損壞編碼），避免把亂碼當論文
+      if (!isReadableText(text)) {
+        setError('這份檔案抽不出可讀的文字（可能是掃描檔、圖片型 PDF 或損壞的檔案）。請改傳 .txt 或 .md，或確認 PDF 裡可以用滑鼠選取文字。');
         return;
       }
       const flow = await requestPaperUpload(text);

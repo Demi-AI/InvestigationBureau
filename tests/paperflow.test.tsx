@@ -30,6 +30,7 @@ const {
   mergeSections,
   requestWrongRound,
   extractPdfText,
+  isReadableText,
 } = await import('../src/features/paperflow/flow.ts');
 
 let passed = 0;
@@ -280,7 +281,14 @@ await test('requestWrongRound：呼叫 /api/interview-wrong，body 带 wrongItem
   assert.equal(res.question, '說說看');
 });
 
-// ---------- PDF 简单抽取 ----------
+// ---------- PDF 簡單抽取 ----------
+
+await test('isReadableText：正常論文可讀；二進位垃圾／替換字元濫用判為不可讀', () => {
+  assert.equal(isReadableText('本研究探討 AI 幻覺的成因與檢測方法，引用了多篇文獻。The method section describes the dataset.'), true);
+  assert.equal(isReadableText('?????3kw2▦▦?????.??i!?-tX!??pjH ??????q=????C?'), false);
+  assert.equal(isReadableText('\uFFFD\uFFFD\uFFFD\uFFFD\uFFFD\uFFFD\uFFFD\uFFFD'), false);
+  assert.equal(isReadableText(''), false);
+});
 
 await test('extractPdfText：抽得出 Tj 文字；抽不到回空字串', () => {
   const pdf = 'BT (Hello world, this is a test paper.) Tj ET (第二段文字，继续抽取。) Tj';

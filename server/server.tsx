@@ -71,6 +71,14 @@ async function paperSections(req:IncomingMessage,res:ServerResponse):Promise<voi
     const parsed=await readJsonBody(req,200000);
     const text=String(parsed.text||'').trim();
     if(!text){sendJson(res,400,{error:'請上傳論文內容'});return}
+    // 可讀性防護：二進位垃圾（掃描檔殘留、損壞編碼）直接拒收，不送給模型
+    {
+      let strong=0;
+      for(const ch of text){
+        if(/[A-Za-z0-9\u3040-\u30ff\u4e00-\u9fff]/.test(ch))strong++;
+      }
+      if(strong/text.length<0.5){sendJson(res,400,{error:'內容無法判讀（可能是掃描檔或二進位檔案），請改傳純文字論文（.txt／.md）'});return}
+    }
     try{
       const sys=await loadTool('paper-reader');
       const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:'請切分以下論文：\n\n'+text.slice(0,120000)}],{maxTokens:3000,temperature:0.3,timeoutMs:60000});

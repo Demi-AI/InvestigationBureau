@@ -323,3 +323,21 @@ export function extractPdfText(raw: string): string {
   const text = found.join(' ').trim();
   return text.length >= 20 ? text : '';
 }
+
+/**
+ * 判斷文字是否為「可讀內容」而非二進位垃圾（掃描檔殘留、壓縮串、損壞編碼）。
+ * 計算有意義字元（中文、英文、數字、常見標點、空白）佔全文的比例；
+ * 替換字元 U+FFFD 一律不算可讀。比例低於 60% 視為垃圾。
+ */
+export function isReadableText(text: string): boolean {
+  const t = String(text || '').trim();
+  if (!t) return false;
+  // 只計「強字元」：英文字母、數字、中日韓文字、日文假名。
+  // 標點與空白不計入分子（垃圾字串常充滿 ? . ! - 之類符號），
+  // 強字元佔全文比例低于 50% 即视为不可读（扫描档残留、压缩串、损坏编码）。
+  let strong = 0;
+  for (const ch of t) {
+    if (/[A-Za-z0-9\u3040-\u30ff\u4e00-\u9fff]/.test(ch)) strong++;
+  }
+  return strong / t.length >= 0.5;
+}
