@@ -46,6 +46,8 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
   const [atComputer, setAtComputer] = useState(false);
   // 當前場景 id：手指指引要隨場景切換重算投影
   const [sceneId, setSceneId] = useState('hub');
+  // 圓桌追問：玩家點圓桌後才開追問視窗（2026-12-22 用户要求两段引导）
+  const [atRound, setAtRound] = useState(false);
   // 視窗開關
   const [showBoard, setShowBoard] = useState(false);
   const [showResult, setShowResult] = useState(false);
@@ -55,6 +57,12 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
 
   // 監聽 'ib:scene-change'（3D 場景引擎派發，detail {scene}）：
   // 到 classroom 視為抵達教室；到 archive（圖書館）視為抵達圖書館。
+  useEffect(() => {
+    const onRT = () => setAtRound(true);
+    window.addEventListener('ib:roundtable', onRT);
+    return () => window.removeEventListener('ib:roundtable', onRT);
+  }, []);
+
   useEffect(() => {
     const onScene = (e: Event) => {
       const scene = String((e as CustomEvent).detail?.scene || '');
@@ -96,14 +104,15 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
       // 2026-12-22 用户：不自動切場景；引導玩家自己點上方「教室」頁簽
       hint(atBoard ? '請點擊面前的黑板，開始逐段核對' : '請點上方「教室」頁簽，走到教室黑板前');
     } else if (step === 'interview') {
-      go('hub');
-      hint('請點擊圓桌，開始追問訪談');
+      // 2026-12-22 用户：先引導點「調查局本部」頁簽回調查室，再到圓桌點下去才開追問視窗
+      if (step !== 'interview') setAtRound(false);
+      hint(atRound ? '追問訪談進行中……' : sceneId === 'hub' ? '請點擊圓桌，開始追問訪談' : '請點上方「調查局本部」頁簽，回到調查室');
     } else if (step === 'blackboard') {
       hint('比對黑板左右兩欄：左邊原文、右邊 AI 幻覺版；證物袋請勾出所有錯誤敘述');
     } else if (step === 'library') {
       hint(atComputer ? '點擊資料室電腦查看採證結果報告' : '請點上方「資料室」頁簽，到圖書館');
     }
-  }, [step, atComputer]);
+  }, [step, atComputer, sceneId, atRound]);
 
   // 指引系統：每一步用手指指標指向要點的元素＋右下角小提醒視窗（文案照腳本）。
   // 手指是「持續跟隨」的：每 500ms 重算 3D 熱點投影＋場景切換時重定位，
@@ -146,9 +155,13 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
           else g.pointAt('#ibpf-computer-btn', { hint: '請點擊電腦，查看你的採證結果與總分等級', placement: 'top', pulse: true });
         }
       } else if (step === 'interview') {
-        const p = spotPt('roundtable');
-        if (p) g.pointAt(p, { hint: '請點圓桌——教官、指導教授與檔案管理員想追問你判讀錯的段落', placement: 'bottom', pulse: true, id: 'roundtable' });
-        else g.hint('請回到調查室圓桌，開始追問訪談。');
+        if (sceneId !== 'hub') {
+          g.pointAt('.ib3d-tab[data-scene="hub"]', { hint: '請點上方「調查局本部」頁簽，回到調查室', placement: 'bottom', pulse: true, id: 'tab-hub' });
+        } else if (!atRound) {
+          const p = spotPt('roundtable');
+          if (p) g.pointAt(p, { hint: '請點圓桌——教官、指導教授與檔案管理員想追問你判讀錯的段落', placement: 'bottom', pulse: true, id: 'roundtable' });
+          else g.hint('請回到調查室圓桌，開始追問訪談。');
+        }
       } else if (step === 'done') {
         g.hide();
       }
@@ -156,7 +169,7 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
     const t = setTimeout(apply, 90);
     const iv = window.setInterval(apply, 500);
     return () => { clearTimeout(t); clearInterval(iv); };
-  }, [step, atBoard, atComputer, sceneId]);
+  }, [step, atBoard, atComputer, sceneId, atRound]);
 
   // 進度暫存：派發 'ib:flow-state' 供 App 在卸載期間保存
   useEffect(() => {
@@ -347,7 +360,7 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
       )}
 
       {/* ---- interview：圓桌追問 ---- */}
-      {step === 'interview' && data && (
+      {step === 'interview' && data && atRound && (
         <WrongInterview
           paperTitle={data.title}
           sections={data.sections}
