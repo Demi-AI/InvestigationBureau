@@ -93,31 +93,18 @@ export const FLOW_SUBHINTS: Partial<Record<FlowStep, string>> = {
  * 等級依「答錯率」（0–1）：A 錯 0–25%、B 26–50%、C 51–75%、D 76–100%。
  * 章节數與題數不同不影響分級——只看錯誤佔比。
  */
-export function gradeOf(wrongRate: number): Grade {
-  const r = Number.isFinite(wrongRate) ? Math.min(1, Math.max(0, wrongRate)) : 1;
-  if (r <= 0.25) return 'A';
-  if (r <= 0.5) return 'B';
-  if (r <= 0.75) return 'C';
+export function gradeOf(wrongCount: number): Grade {
+  // 2026-12-22 用户定：A＝只選錯 1–2 個（0 個同級）、B 3–4、C 5–7、D 8 個以上
+  if (wrongCount <= 2) return 'A';
+  if (wrongCount <= 4) return 'B';
+  if (wrongCount <= 7) return 'C';
   return 'D';
 }
 
 /** 答錯率＝（漏選＋誤選）／（錯誤總數＋勾選總數）；分母為 0 時回 0。 */
-export function wrongRateOf(results: CheckResult[], sections: PaperSection[]): number {
-  const byId = new Map(sections.map((s) => [s.id, s]));
-  let missed = 0;
-  let extra = 0;
-  let errors = 0;
-  let chosen = 0;
-  for (const r of results) {
-    const sec = byId.get(r.sectionId);
-    if (!sec) continue;
-    missed += r.missed.length;
-    extra += r.extra.length;
-    errors += sec.evidence.options.filter((o) => o.correct).length;
-    chosen += r.chosenIds.length;
-  }
-  const denom = errors + chosen;
-  return denom <= 0 ? 0 : (missed + extra) / denom;
+export function wrongCountOf(results: CheckResult[]): number {
+  // 答錯處數＝各段（漏選＋誤選）總和
+  return results.reduce((n, c) => n + c.missed.length + c.extra.length, 0);
 }
 
 /** 等級的中文說明（結果視窗用）。 */

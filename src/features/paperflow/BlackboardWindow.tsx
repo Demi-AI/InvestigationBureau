@@ -8,9 +8,8 @@ import EvidenceBag from './EvidenceBag.tsx';
 import {
   appendCheck,
   checkedCount,
-  countWrong,
   gradeOf,
-  wrongRateOf,
+  wrongCountOf,
   EVT_FLOW_GRADE,
   EVT_SECTION_CHECKED,
   GRADE_LABELS,
@@ -36,7 +35,7 @@ export default function BlackboardWindow({ sections, onFinish, onClose }: Props)
   const idx = Math.min(cursor, Math.max(total - 1, 0));
   const section = sections[idx];
   const done = useMemo(() => total > 0 && checkedCount(results, sections) >= total, [results, sections, total]);
-  const wrong = countWrong(results, sections);
+  const wrong = wrongCountOf(results);
 
   const handleSend = (chosenIds: string[]) => {
     if (!section) return;
@@ -52,8 +51,8 @@ export default function BlackboardWindow({ sections, onFinish, onClose }: Props)
     );
     if (checkedCount(next, sections) >= total) {
       // 全部核完：結算並派發 'ib:flow-grade'（答錯率分級）
-      const rate = wrongRateOf(next, sections);
-      const grade = gradeOf(rate);
+      const wrongCount = wrongCountOf(next);
+      const grade = gradeOf(wrongCount);
       const correctN = next.filter((r) => r.correct).length;
       // 逐段明細：記進歷史紀錄，別讓玩家只看到一個分數
       const textOf = (s: any, id: string) => (s.evidence.options.find((o: any) => o.id === id)?.text) || '';
@@ -70,7 +69,7 @@ export default function BlackboardWindow({ sections, onFinish, onClose }: Props)
           explain: s.evidence.explain,
         };
       });
-      window.dispatchEvent(new CustomEvent(EVT_FLOW_GRADE, { detail: { grade, rate, total, correct: correctN, items } }));
+      window.dispatchEvent(new CustomEvent(EVT_FLOW_GRADE, { detail: { grade, wrong: wrongCount, total, correct: correctN, items } }));
       onFinish(next);
     } else {
       setCursor((c) => Math.min(c + 1, total - 1));
@@ -112,7 +111,7 @@ export default function BlackboardWindow({ sections, onFinish, onClose }: Props)
           {done && (
             <div className="ibpf-board-done">
               <strong>全部 {total} 段核對完畢</strong>
-              <p>答錯 {wrong} 段，總分等級 {gradeOf(wrong)}。{GRADE_LABELS[gradeOf(wrong)]}</p>
+              <p>答錯 {wrong} 處，總分等級 {gradeOf(wrong)}。{GRADE_LABELS[gradeOf(wrong)]}</p>
               <button type="button" className="ibpf-primary" onClick={onClose}>前往圖書館 →</button>
             </div>
           )}

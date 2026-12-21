@@ -4,7 +4,7 @@
 
 import {
   gradeOf,
-  wrongRateOf,
+  wrongCountOf,
   GRADE_LABELS,
 } from './flow.ts';
 import type { CheckResult, PaperSection } from './flow.ts';
@@ -18,8 +18,8 @@ interface Props {
 
 /** 圖書館電腦結果視窗（詳細版）。 */
 export default function ResultWindow({ sections, results, onClose }: Props) {
-  const rate = wrongRateOf(results, sections);
-  const grade = gradeOf(rate);
+  const wrongCount = wrongCountOf(results);
+  const grade = gradeOf(wrongCount);
   const byId = new Map(results.map((r) => [r.sectionId, r]));
   // 總計：漏選／誤選／錯誤總數／勾選總數
   let missedTotal = 0;
@@ -59,7 +59,7 @@ export default function ResultWindow({ sections, results, onClose }: Props) {
           <div className="ibpf-grade-row">
             <span className={`ibpf-grade ibpf-grade-${grade}`}>{grade}</span>
             <div>
-              <p className="ibpf-grade-stat">答錯率 {(rate * 100).toFixed(1)}%（漏選 {missedTotal} ／ 誤選 {extraTotal} ／ 錯誤總數 {errorsTotal} ／ 勾選總數 {chosenTotal}）</p>
+              <p className="ibpf-grade-stat">答錯 {missedTotal + extraTotal} 處（漏選 {missedTotal} ／ 誤選 {extraTotal} ／ 錯誤總數 {errorsTotal} ／ 勾選總數 {chosenTotal}）</p>
               <p className="ibpf-grade-note">{GRADE_LABELS[grade]}</p>
             </div>
           </div>

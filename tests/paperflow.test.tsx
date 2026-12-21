@@ -96,17 +96,15 @@ await test('事件名與主代理契約一致', () => {
 
 // ---------- gradeOf 計分 ----------
 
-await test('gradeOf：答錯率 0-25% A、26-50% B、51-75% C、76-100% D', () => {
+await test('gradeOf：選錯 0–2 個 A、3–4 個 B、5–7 個 C、8 個以上 D', () => {
   assert.equal(gradeOf(0), 'A');
-  assert.equal(gradeOf(0.25), 'A');
-  assert.equal(gradeOf(0.26), 'B');
-  assert.equal(gradeOf(0.5), 'B');
-  assert.equal(gradeOf(0.51), 'C');
-  assert.equal(gradeOf(0.75), 'C');
-  assert.equal(gradeOf(0.76), 'D');
-  assert.equal(gradeOf(1), 'D');
-  assert.equal(gradeOf(-3), 'A');
-  assert.equal(gradeOf(NaN), 'D');
+  assert.equal(gradeOf(2), 'A');
+  assert.equal(gradeOf(3), 'B');
+  assert.equal(gradeOf(4), 'B');
+  assert.equal(gradeOf(5), 'C');
+  assert.equal(gradeOf(7), 'C');
+  assert.equal(gradeOf(8), 'D');
+  assert.equal(gradeOf(20), 'D');
 });
 
 await test('GRADE_LABELS 四個等級都有繁體中文說明', () => {
