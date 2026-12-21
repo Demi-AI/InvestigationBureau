@@ -138,14 +138,6 @@ export default function HistoryPanel() {
                     </span>
                     <span className="ibh-score">{s.score} / {s.total}</span>
                   </button>
-                  <button
-                    className="ibh-remove"
-                    aria-label={`移除紀錄 ${s.title}`}
-                    title="移除這筆紀錄"
-                    onClick={() => { removeSession(s.id); setSessions(loadSessions()); }}
-                  >
-                    ✕
-                  </button>
                   {selectedId === s.id ? (
                     <div className="ibh-detail">
                       <p className="ibh-detail-note">{GRADE_DESC[s.grade]}</p>
@@ -166,6 +158,14 @@ export default function HistoryPanel() {
         </div>
         {sum.count ? (
           <div className="ibh-footer">
+            <button
+              className="ibh-remove"
+              disabled={!selectedId}
+              title={selectedId ? '移除選取的這筆紀錄' : '先點列表選取一筆紀錄'}
+              onClick={() => { if (selectedId) { removeSession(selectedId); setSelectedId(null); setSessions(loadSessions()); } }}
+            >
+              🗑 清除此筆
+            </button>
             <button className="ibh-clear" onClick={() => { clearSessions(); setSessions(loadSessions()); }}>
               🗑 清空全部
             </button>

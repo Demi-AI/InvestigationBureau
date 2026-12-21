@@ -73,6 +73,8 @@
   .ibh-body { padding: 14px 17px 18px; }
   .ibh-toolbar { flex-direction: column; align-items: stretch; }
 }
-/* 歷史紀錄：刪除按钮置於視窗右下角（2026-12-22） */
-.ibh-footer{position:absolute;right:14px;bottom:14px;z-index:3}
+/* 歷史紀錄：清除按钮（單筆＋全部）置於視窗右下角同一排（2026-12-22） */
+.ibh-footer{position:absolute;right:14px;bottom:14px;z-index:3;display:flex;gap:8px}
 .ibh-window{position:relative}
+.ibh-footer .ibh-remove{opacity:1}
+.ibh-footer .ibh-remove:disabled{opacity:.45;cursor:not-allowed}
