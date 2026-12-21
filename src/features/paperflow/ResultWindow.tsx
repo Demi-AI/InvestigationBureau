@@ -40,7 +40,9 @@ export default function ResultWindow({ sections, results, onClose }: Props) {
       <div className="ibpf-stage">
         {/* 檔案管理員：站在視窗旁（圖庫暫無 archivist.webp，沿用 3D 場景的替代圖） */}
         <aside className="ibpf-archivist" aria-label="檔案管理員">
-          <img className="ibpf-portrait-img" src="/assets/characters/instructor.webp" alt="檔案管理員" />
+          <span className="ibpf-portrait-stage">
+            <img className="ibpf-portrait-img" src="/assets/characters/instructor.webp" alt="檔案管理員" />
+          </span>
           <strong>檔案管理員</strong>
           <p>「電腦不會替你說謊，但會幫你記著錯在哪。」</p>
         </aside>

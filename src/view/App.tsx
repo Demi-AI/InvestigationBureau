@@ -135,7 +135,9 @@ export default function App() {
         <div className="ibpf-mode-wrap">
           <PaperFlow entry={paperEntry} resume={flowResume} />
           {/* 視窗右側的鑑識教官 3D 立繪 */}
-          <img className="ibpf-teach-portrait" src="/assets/characters/instructor-full.webp" alt="鑑識教官" />
+          <span className="ibpf-portrait-stage">
+            <img className="ibpf-teach-portrait" src="/assets/characters/instructor-full.webp" alt="鑑識教官" />
+          </span>
           <button className="ibpf-mode-close" aria-label="關閉論文核對" onClick={() => setPaperMode(false)}>×</button>
         </div>
       )}

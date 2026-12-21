@@ -423,29 +423,46 @@
 .ibpf-report-row-head{display:flex;gap:8px;align-items:center;font-weight:700;font-size:13px}
 .ibpf-report-detail{margin:6px 0 0;font-size:12px;line-height:1.7;color:#cfd8e3}
 
-/* ---- 指導教授 3D 立体立繪（透視傾斜＋聚光＋浮動，2026-12-22）---- */
-.ibpf-teacher {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  perspective: 700px;
+/* ---- 視窗旁人物 3D 立体舞台（前提教官舞台同款：聚光＋底座椭圆＋浮動）---- */
+.ibpf-portrait-stage {
   position: relative;
+  display: block;
+  width: 100%;
+  perspective: 800px;
 }
-.ibpf-teacher::before {
+.ibpf-mode-wrap > .ibpf-portrait-stage {
+  width: min(300px, 26vw);
+  flex: 0 0 auto;
+}
+.ibpf-portrait-stage::before {
   content: '';
   position: absolute;
-  inset: -12% -24%;
-  background: radial-gradient(58% 48% at 50% 28%, rgba(233, 201, 139, 0.2), transparent 70%);
+  inset: -6% -18%;
+  background:
+    radial-gradient(46% 34% at 50% 20%, #e9c98b2e, transparent 70%),
+    conic-gradient(from 178deg at 50% -6%, transparent 44%, #f4e6c01f 50%, transparent 56%);
   pointer-events: none;
 }
-.ibpf-teacher .ibpf-portrait-img {
-  position: relative;
-  transform: rotateY(-16deg) rotateX(3deg);
-  transform-style: preserve-3d;
-  filter: drop-shadow(16px 20px 24px rgba(0, 0, 0, 0.55)) drop-shadow(0 2px 0 rgba(233, 201, 139, 0.25));
-  animation: ibpf-float 4.5s ease-in-out infinite;
+.ibpf-portrait-stage::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 1%;
+  width: 82%;
+  height: 8%;
+  transform: translateX(-50%);
+  background: radial-gradient(50% 50% at 50% 50%, #d9b98c 0%, #b98d5e 62%, transparent 74%);
+  border-radius: 50%;
+  filter: blur(1px) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45));
+  pointer-events: none;
 }
-@keyframes ibpf-float {
-  0%, 100% { transform: rotateY(-16deg) rotateX(3deg) translateY(0); }
-  50% { transform: rotateY(-16deg) rotateX(3deg) translateY(-9px); }
+.ibpf-portrait-stage img {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-height: 82dvh;
+  object-fit: contain;
+  filter: drop-shadow(0 18px 26px #02090ccc) drop-shadow(0 0 22px #dbc08b30);
+  animation: ibpq-float 5.5s ease-in-out infinite;
+  user-select: none;
 }
