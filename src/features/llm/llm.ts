@@ -1,7 +1,6 @@
 // 林教官 LLM 追問模組：玩家提交核對後，教官依玩家選的證據、標記的類型與理由提出個人化追問。
 // 計分與標準答案完全由 board.ts／case-data.js 固定，本模組只負責追問，不影響任何評分。
 
-import './llm.css';
 
 const SYSTEM_PROMPT = `你是《幻覺調查局》遊戲中的「林教官」，一位嚴格但耐心的調查教官，正在指導學生核對 AI 報告。
 規則：
@@ -85,7 +84,7 @@ window.addEventListener('ib:claim-answered', (e: Event) => { askInstructor((e as
 
 // 背景載入案件資料供追問組內容使用（失敗不影響遊戲）
 // 路徑走變數，避免 TS 靜態解析根路徑（行為不變）
-const CASE_DATA_PATH = '/case-data.js';
+const CASE_DATA_PATH = '../../data/case-data.ts';
 import(CASE_DATA_PATH).then((m) => { window.__IB_CASE_DATA__ = m; }).catch(() => {});
 
 export { SYSTEM_PROMPT, askInstructor };

@@ -4,7 +4,6 @@
 // 事件：監聽 'ib:case-start'（detail={level}）自動開場；監聽 'ib:board-done'（detail={total,max}）觸發結案總結。
 // 無立繪：使用文字徽章樣式（自建 DOM，class 前綴 ibc-，不 import dialog.ts）。
 
-import './client.css';
 
 // ---------- 純資料與邏輯（可在 node 測試） ----------
 

@@ -1,5 +1,5 @@
 // src/types.ts — 全專案共用的型別契約（事件、熱點、案件、訪談）。
-// 各模組以 window CustomEvent 溝通，事件名與 detail 形状以本檔為準。
+// 各模組以 window CustomEvent 溝通，事件名與 detail 形狀以本檔為準。
 
 /** 三份原始資料的證物 id */
 export type EvidenceId = 'report' | 'archive' | 'catalog';
@@ -75,7 +75,7 @@ export interface ClaimScore {
   feedback?: string;
 }
 
-/** 圓桌訪談一輪回复 */
+/** 圓桌訪談一輪回覆 */
 export interface InterviewReply {
   npc: NpcId;
   name: string;
@@ -85,7 +85,7 @@ export interface InterviewReply {
   source: 'model' | 'fallback';
 }
 
-/** 场景引擎对外 API（scene2d／scene25d／scene3d 同构） */
+/** 场景引擎对外 API（scene2d／scene25d／scene3d 同構） */
 export interface SceneEngine {
   mount(hostEl: HTMLElement): void;
   goTo(sceneId: SceneId): boolean;
@@ -93,7 +93,7 @@ export interface SceneEngine {
   resetCollect(): void;
 }
 
-/** 各模組掛到 window 的全域 API（整合層依赖） */
+/** 各模組掛到 window 的全域 API（整合層依賴） */
 declare global {
   interface Window {
     IBScene2D?: SceneEngine;

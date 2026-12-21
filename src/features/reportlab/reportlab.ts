@@ -14,7 +14,6 @@
 // 開啟入口已場景化：監聽 window 事件 'ib:reportlab'（由 3D 場景的 CRT 終端機熱點派發）→ open()。
 // 純邏輯（示範主題、輸入正規化、請求組裝、徽章對應、生成函式）皆 export，供 node 測試。
 
-import './reportlab.css';
 
 // ---------- 純邏輯（無 DOM，可測） ----------
 

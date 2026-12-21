@@ -104,7 +104,7 @@ await test('sourceBadge：未知來源一律視為備援', () => {
 
 // --- 生成函式（stub fetch） ---
 
-function stubFetch(response, capture) {
+function stubFetch(response: any, capture: any) {
   return async (url, options) => {
     capture.url = url;
     capture.options = options;
@@ -113,7 +113,7 @@ function stubFetch(response, capture) {
 }
 
 await test('generateReport：以 POST 送出正確 URL、標頭與 body', async () => {
-  const capture = {};
+  const capture: any = {};
   const response = {
     ok: true,
     json: async () => ({ topic: '學校要不要採用學伴 AI', text: '報告正文', source: 'model' }),
@@ -163,7 +163,7 @@ await test('generateReport：逾時以 AbortController 中斷', async () => {
     });
   await assert.rejects(
     generateReport({ topic: 'T', fetchImpl: slowFetch, timeoutMs: 10 }),
-    (e) => e.name === 'AbortError'
+    (e: any) => e.name === 'AbortError'
   );
 });
 

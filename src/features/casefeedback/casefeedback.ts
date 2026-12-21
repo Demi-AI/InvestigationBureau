@@ -8,7 +8,6 @@
 // 純函式 buildFeedback(boardDoneDetail, answeredMap) 可在 node 測試，不碰 DOM；
 // 确定性：同輸入同輸出，無隨機、無時間、無外部狀態。
 
-import './casefeedback.css';
 
 // ---------------------------------------------------------------------------
 // 純函式層（node 測試直接使用）

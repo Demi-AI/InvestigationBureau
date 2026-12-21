@@ -289,16 +289,9 @@ export function createScene3D() {
     return el;
   }
 
-  /** 動態載入 scene3d.css（DOM 全部動態建立的一環）。 */
+  /** 樣式改由 main.ts 靜態 import './scene/scene3d.css'（vite 處理），此處保留空函式避免呼叫端改動。 */
   function ensureStyles() {
-    const doc = globalThis.document;
-    if (doc.querySelector('link[data-ib-scene3d]')) return;
-    const link = doc.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = '/scene3d.css';
-    link.setAttribute('data-ib-scene3d', '');
-    const head = doc.head || doc.body;
-    if (head && head.appendChild) head.appendChild(link);
+    /* no-op：CSS 由建置層載入 */
   }
 
   /** 派發 window 事件（無 DOM 環境下安全地略過）。 */

@@ -4,9 +4,8 @@
 // 依賴契約：case-data.js 需匯出 PROBLEM_TYPES 與 CASES（以 dynamic import 載入，測試不依賴）
 
 import type { ClaimAnswer, ClaimScore, ReportClaim } from '../../types.ts';
-import './board.css';
 
-const CASE_DATA_PATH = '/case-data.js';
+const CASE_DATA_PATH = '../../data/case-data.ts';
 
 // ---------------------------------------------------------------------------
 // 純函式：計分（測試直接使用，不碰 DOM）

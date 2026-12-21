@@ -162,7 +162,7 @@ test('數字一致性：摘要列分數總和等於 total、比例與輸入一�
   const fb = buildFeedback(detail, answered);
   const sum = fb.summary.rows.reduce((s, r) => s + r.score, 0);
   assert.equal(sum, fb.total);
-  const reasonOkCount = Object.values(answered).filter((x) => x.result.reasonOk).length;
+  const reasonOkCount = Object.values(answered).filter((x: any) => x.result.reasonOk).length;
   assert.equal(fb.reasonQuality.count, reasonOkCount);
   assert.equal(fb.reasonQuality.ratio, reasonOkCount / 3);
   assert.match(fb.reasonQuality.suggestion, new RegExp(`${reasonOkCount} 個理由`));

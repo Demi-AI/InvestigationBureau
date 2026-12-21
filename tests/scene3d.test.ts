@@ -178,7 +178,7 @@ test('createScene3D 提供 mount／goTo／resetCollect／current', () => {
   assert.equal(typeof api.resetCollect, 'function');
   assert.equal('current' in api, true);
   assert.equal(api.current, null);
-  assert.equal(api.goTo('not-exist'), false); // 未知場景 id 回傳 false
+  assert.equal(api.goTo('not-exist' as any), false); // 未知場景 id 回傳 false
 });
 
 console.log(`\n全部通過：${passed} 組測試`);

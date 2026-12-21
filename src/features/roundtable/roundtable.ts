@@ -8,7 +8,6 @@
 // 純邏輯段落可在 node 測試（無 DOM 環境時自動跳過 UI 組裝）。
 
 import type { NpcId } from '../../types.ts';
-import './roundtable.css';
 
 // ---------- 純資料與邏輯（可在 node 測試） ----------
 

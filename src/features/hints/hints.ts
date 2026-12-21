@@ -9,7 +9,6 @@
 //   'ib:claim-answered'（主張核對進度）、'ib:board-done'（結案）。
 // 舊事件 'ib:verdict'、'ib:interview' 仍相容（不再主要依賴）。
 
-import './hints.css';
 
 /** 單一步驟定義：目標文字＋輪播提示列 */
 interface StepDef {
