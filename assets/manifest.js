@@ -1,0 +1,47 @@
+// 資產清單：遊戲場景與角色立繪
+export const SCENES={
+  hub:{
+    id:'hub',
+    title:'調查局本部',
+    url:'/assets/scenes/hub.webp',
+    description:'調查局本部的辦公室，木質辦公桌與文件櫃整齊排列，是玩家執行任務的大本營'
+  },
+  archive:{
+    id:'archive',
+    title:'資料室',
+    url:'/assets/scenes/archive.webp',
+    description:'堆滿檔案的資料室，檔案管理員在此保管各種幻覺事件的紀錄'
+  },
+  school:{
+    id:'school',
+    title:'教室',
+    url:'/assets/scenes/school.webp',
+    description:'異常事件傳出的教室場景，課桌椅與黑板清晰可見'
+  }
+};
+export const CHARACTERS={
+  instructor:{
+    id:'instructor',
+    title:'調查局教官（頭像）',
+    url:'/assets/characters/instructor.webp',
+    description:'教官的頭像，用於對話框與選單中的角色識別'
+  },
+  instructorFull:{
+    id:'instructor-full',
+    title:'調查局教官（全身）',
+    url:'/assets/characters/instructor-full.webp',
+    description:'身穿西裝的教官全身立繪，用於場景中的角色演出'
+  },
+  student:{
+    id:'student',
+    title:'學生（全身）',
+    url:'/assets/characters/student.webp',
+    description:'身穿制服的學生全身立繪，是校園場景中可能出現的角色'
+  },
+  teacher:{
+    id:'teacher',
+    title:'教師（全身）',
+    url:'/assets/characters/teacher.webp',
+    description:'身穿背心的男性教師全身立繪'
+  }
+};
