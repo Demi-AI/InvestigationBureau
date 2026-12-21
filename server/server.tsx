@@ -212,7 +212,8 @@ async function paperHallucinate(req:IncomingMessage,res:ServerResponse):Promise<
         while(hIdx<sections.list.length){
           const s:any=sections.list[hIdx++];
           try{
-            const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({lang,section:{id:s.id,index:s.index,title:s.title,originalText:s.originalText}})}],{maxTokens:2000,temperature:0.9,timeoutMs:60000});
+            // maxTokens 要夠推理型模型「先想完再寫」：2000 會把 token 吃光回空內容
+            const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({lang,section:{id:s.id,index:s.index,title:s.title,originalText:s.originalText}})}],{maxTokens:6000,temperature:0.9,timeoutMs:60000});
             accept(parseJsonLoose(out));
           }catch(e){hFails++;logModelIssue('paper-hallucinate#'+s.id,e)}
         }
