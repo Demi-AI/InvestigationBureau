@@ -292,7 +292,7 @@ export function createBoard() {
     const result = scoreClaim(answer, claim);
     answers.set(claim.id, { answer, result });
     drafts.delete(claim.id);
-    window.dispatchEvent(new CustomEvent('ib:claim-answered', { detail: { claimId: claim.id, score: result.score, max: 3 } }));
+    window.dispatchEvent(new CustomEvent('ib:claim-answered', { detail: { claimId: claim.id, score: result.score, max: 3, answer } }));
     renderAll();
     if (answeredAll(caseObj)) {
       const perClaim = (caseObj.reportClaims || []).map((c) => {
