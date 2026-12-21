@@ -27,9 +27,9 @@ export default function ResultWindow({ sections, results, onClose }: Props) {
     <div className="ibpf-overlay">
       <div className="ibpf-mask" onClick={onClose} />
       <div className="ibpf-stage">
-        {/* 檔案管理員：站在視窗旁的文字徽章 */}
+        {/* 檔案管理員：站在視窗旁（圖庫暫無 archivist.webp，沿用 3D 場景的替代圖） */}
         <aside className="ibpf-archivist" aria-label="檔案管理員">
-          <div className="ibpf-portrait ibpf-portrait-archivist" aria-hidden>檔</div>
+          <img className="ibpf-portrait-img" src="/assets/characters/instructor.webp" alt="檔案管理員" />
           <strong>檔案管理員</strong>
           <p>「電腦不會替你說謊，但會幫你記著錯在哪。」</p>
         </aside>

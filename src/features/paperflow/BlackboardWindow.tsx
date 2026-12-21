@@ -64,9 +64,9 @@ export default function BlackboardWindow({ sections, onFinish, onClose }: Props)
     <div className="ibpf-overlay">
       <div className="ibpf-mask" onClick={onClose} />
       <div className="ibpf-stage">
-        {/* 教師立繪（文字徽章）：站在視窗旁 */}
+        {/* 教師立繪：站在視窗旁 */}
         <aside className="ibpf-teacher" aria-label="指導教授">
-          <div className="ibpf-portrait" aria-hidden>教</div>
+          <img className="ibpf-portrait-img" src="/assets/characters/teacher.webp" alt="指導教授" />
           <strong>指導教授</strong>
           <p>「把兩欄並排看——AI 最會在細節動手腳。」</p>
         </aside>

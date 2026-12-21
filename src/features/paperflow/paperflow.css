@@ -113,6 +113,17 @@
   font-weight: 900;
 }
 .ibpf-portrait-archivist { background: #6f8f86; color: #0c1f1a; }
+/* 角色立繪圖（教師／檔案管理員） */
+.ibpf-portrait-img {
+  width: 92px;
+  height: auto;
+  margin: 0 auto 8px;
+  display: block;
+  border-radius: 10px;
+  border: 1px solid #cda97655;
+  box-shadow: 0 6px 18px #06131b99;
+  object-fit: cover;
+}
 .ibpf-teacher strong,
 .ibpf-archivist strong { font-size: 13px; letter-spacing: 1px; color: #e9c98b; }
 .ibpf-teacher p,
