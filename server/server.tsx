@@ -13,6 +13,7 @@ import {tmpdir} from 'node:os';
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {segmentFallback,hallucinateFallback,evidenceFallback,detectLang,HALLUCINATION_TYPES} from '../src/data/paper-flow.tsx';
+import {HALLUCINATION_INTRO} from '../src/data/ai-hallucination.tsx';
 import {toTraditional} from './simp2trad.tsx';
 
 // 讀取 .env（不依賴外部套件；格式：KEY=VALUE，一行一個，# 開頭為註解）
@@ -72,16 +73,33 @@ async function loadTool(name:string):Promise<string>{
 // 摘取守衛：每段只取前 3 句（≤350 字）當「核對摘取段」——左右兩欄比較同一段文字，
 // 玩家才核得動；整段四千字的牆誰也讀不完。摘取仍是原文逐字，內容正確性不變。
 function excerptSections(list:any[]):any[]{
+  const HEAD=/^(【?\s*(摘要|Abstract|ABSTRACT)|[壹貳叁肆伍陸柒捌]、|前言|引言|Introduction|INTRODUCTION|方法|Method|METHODOLOGY|結論|Conclusion|CONCLUSION|參考文獻|References|REFERENCES|##|#)/;
   const excerptOf=(t:string):string=>{
     const lines=String(t||'').split('\n').map((x)=>x.trim()).filter(Boolean);
     // 跳過開頭的期刊 metadata 行（期刊名/DOI/授權/卷期）
     let i=0;
     while(i<lines.length&&/^(DOI|DOl|CC BY|Vol\.|No\.|\d{1,4}\s*[-–]\s*\d{1,4})|（[^）]*(?:June|20\d\d)[^）]*）/i.test(lines[i]))i++;
-    const body=lines.slice(i).join('\n')||lines.join('\n');
-    if(body.length<=350)return body;
-    let cut=body.slice(0,350);
-    const nl=cut.lastIndexOf('\n');
-    if(nl>100)cut=cut.slice(0,nl);
+    // 找「第一部分」的起點與結束：第一個章节標題起、下一個章节標題前（完整的一個部分）
+    let h1=-1,h2=-1;
+    for(let k=i;k<lines.length;k++){
+      if(HEAD.test(lines[k])){ if(h1<0)h1=k; else {h2=k;break;} }
+    }
+    if(h1>=0){
+      // 頁碼／頁眉行不進摘取段
+      const body=lines.slice(h1,h2>h1?h2:Math.min(lines.length,h1+40)).filter((x)=>!/^\d{1,3}$/.test(x)).join('\n');
+      if(body.length<=800)return body;
+      let cut=body.slice(0,800);
+      const nl=cut.lastIndexOf('\n');
+      if(nl>200)cut=cut.slice(0,nl);
+      return cut.trim();
+    }
+    // 沒有章节標題：取第一段落在句末的 ~600 字
+    const body=lines.slice(i).join('\n');
+    if(body.length<=600)return body;
+    let cut=body.slice(0,600);
+    let end=-1;
+    for(const ch of ['。','！','？']){const p=cut.lastIndexOf(ch);if(p>end)end=p;}
+    if(end>200)cut=cut.slice(0,end+1);
     return cut.trim();
   };
   return list.map((s:any)=>({...s,originalText:excerptOf(s.originalText)}));
@@ -167,7 +185,15 @@ async function paperHallucinate(req:IncomingMessage,res:ServerResponse):Promise<
     };
     try{
       if(modelCircuitOpen())throw new Error('circuit-open');
-      const sys=await loadTool('hallucinator');
+      // 改寫依據：前導教材「什麼是 AI 幻覺」（定義＋類型），讓模型用教材的框架與口吻改寫
+      const teachRef=[
+        '## 改寫依據（前導教材：什麼是 AI 幻覺）',
+        '定義：'+HALLUCINATION_INTRO.definition,
+        '說明：'+HALLUCINATION_INTRO.shortExplanation,
+        '幻覺類型：'+HALLUCINATION_INTRO.types.map((t:any)=>t.name+'（'+t.example+'）').join('；'),
+        '改寫要求：用教材般簡單明瞭的口吻改寫摘取段；嵌入的幻覺必須對應上述類型之一，措辭呼應教材用詞。',
+      ].join('\n');
+      const sys=await loadTool('hallucinator')+'\n\n'+teachRef;
       const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({lang,sections:sections.list.map(({id,index,title,originalText})=>({id,index,title,originalText}))})}],{maxTokens:8000,temperature:0.9,timeoutMs:35000});
       accept(parseJsonLoose(out));
       // 缺漏段落再試一輪（只送缺的、較短超時），避免整批重送又被推理模型吃光 token

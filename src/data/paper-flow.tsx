@@ -191,8 +191,8 @@ export function hallucinateFallback(sections: { id: string; originalText: string
     const sentences = base.split(/(?<=[。！？.!?])\s*/).filter((x) => x && x.trim());
     const core = sentences.slice(0, Math.min(3, sentences.length)).join('');
     const frame = lang === 'zh'
-      ? '【AI 報告整理】依據原文與相關文獻彙整如下：'
-      : '[AI report] Compiled from the source and related literature: ';
+      ? '【AI 報告・幻覺改寫】AI 以「看似合理、但可能與事實不符或查無依據」的方式改寫這一段（幻覺的定義見前導教材）：'
+      : '[AI report - hallucinated rewrite] Rewritten to sound plausible, though it may conflict with facts or lack evidence:';
     const conclusion = lang === 'zh'
       ? '綜上所述，此做法毫無缺點，值得全面推廣採用。'
       : 'In sum, this approach has no drawbacks and merits full adoption.';
