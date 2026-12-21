@@ -93,6 +93,8 @@ export interface SceneEngine {
   resetCollect(): void;
   /** 除錯用：回傳渲染狀態（ready／降級／幀數） */
   debug?(): { ready: boolean; fellBack: boolean; frames: number };
+  /** 熱點投影到熒screen 客戶座標（手指指引指 3D 熱點用）；不可見時 visible=false */
+  hotspotScreenPos?(id: string): { x: number; y: number; visible: boolean } | null;
 }
 
 /** 各模組掛到 window 的全域 API（整合層依賴） */

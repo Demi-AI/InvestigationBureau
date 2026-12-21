@@ -1394,6 +1394,28 @@ export function createScene3D() {
       return currentId;
     },
     debug: () => ({ ready, fellBack, frames: __frames }),
+    // 熱點的世界座標投影到熒幕客戶座標（給手指指引指 3D 熱點用）
+    hotspotScreenPos: (id: string) => {
+      try {
+        const mesh = hotMeshes.find((m) => m.userData.hotspot?.id === id);
+        let pos: any = null;
+        if (mesh) pos = mesh.getWorldPosition(new THREE.Vector3());
+        else {
+          const spot = IB_SCENES3D.flatMap((sc) => sc.hotspots).find((h) => h.id === id);
+          if (spot) pos = new THREE.Vector3(spot.pos[0], spot.pos[1], spot.pos[2]);
+        }
+        if (!pos) return null;
+        const v = pos.clone().project(camera);
+        const rect = renderer.domElement.getBoundingClientRect();
+        return {
+          x: rect.left + (v.x * 0.5 + 0.5) * rect.width,
+          y: rect.top + (-v.y * 0.5 + 0.5) * rect.height,
+          visible: v.z < 1,
+        };
+      } catch {
+        return null;
+      }
+    },
   };
   return api;
 }
