@@ -336,9 +336,9 @@ export default function PaperFlow({ entry, resume }: { entry?: { step: FlowStep;
           <h2>資料室 · 電腦</h2>
           <p>請到資料室看結果——檔案管理員已把你的採證紀錄存進電腦。</p>
           {!atComputer ? (
-            <button type="button" id="ibpf-to-library-btn" className="ibpf-primary" onClick={() => setAtComputer(true)}>
-              前往資料室，走到電腦前 →
-            </button>
+            <div className="ibpf-primary ibpf-hint-static" aria-disabled="true">
+              前往資料室，走到電腦前 →（請點上方「資料室」頁簽）
+            </div>
           ) : (
             <button type="button" id="ibpf-computer-btn" className="ibpf-primary" onClick={() => setShowResult(true)}>
               點電腦查看採證結果 →
