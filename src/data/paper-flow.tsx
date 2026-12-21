@@ -179,25 +179,47 @@ const HALLUCINATION_INJECTIONS: Record<HallucinationType, (lang: 'zh' | 'en') =>
 };
 
 /** Fallback 幻覺生成：重組原文結構（框架＋句讀邊界插入幻覺＋捏造統計結尾），六種類型依序輪替。回傳以 section id 為鍵。 */
+const FAKE_CITES = ['Harrison and Whitfield (2021)', 'Osei (2019)', 'Wang & Chen (2019)', 'Martínez et al. (2022)'];
+
 export function hallucinateFallback(sections: { id: string; originalText: string }[], lang: 'zh' | 'en' = 'zh'): Record<string, { aiText: string; hallucinationType: HallucinationType; errors: string[] }> {
   const out: Record<string, { aiText: string; hallucinationType: HallucinationType; errors: string[] }> = {};
   sections.forEach((sec, i) => {
     const type = HALLUCINATION_TYPES[i % HALLUCINATION_TYPES.length];
     const base = String(sec.originalText || '').trim();
-    const inj = HALLUCINATION_INJECTIONS[type](lang);
-    // 右欄＝一份「含多處幻覺」的 AI 報告：摘取段原文＋型別雷＋捏造統計＋過度推論結尾。
-    // errors 回傳這三句雷，供證物袋出複選選項（玩家要把錯的都勾出來）。
-    const stat = lang === 'zh'
-      ? '根據作者內部調查，此方法的使用滿意度高達 92%，效率提升 47%。'
-      : "According to the author's internal survey, satisfaction reached 92% and efficiency improved by 47%.";
-    const conclusion = lang === 'zh'
-      ? '綜上所述，此做法毫無缺點，值得全面推廣採用。'
-      : 'In sum, this approach has no drawbacks and merits full adoption.';
-    const frame = lang === 'zh'
-      ? '【AI 報告・幻覺改寫】AI 以「看似合理、但可能與事實不符或查無依據」的方式改寫這一段（幻覺的定義見前導教材）：'
-      : '[AI report - hallucinated rewrite] Rewritten to sound plausible, though it may conflict with facts or lack evidence:';
-    const aiText = (frame + base + ' ' + inj + ' ' + stat + ' ' + conclusion).trim();
-    out[sec.id] = { aiText, hallucinationType: type, errors: [inj, stat, conclusion] };
+    // 報告主體＝把摘取段主題揉進「真 AI 報告」結構：宏稱開場＋連接詞中段＋泛化結尾。
+    // 不逐字保留原文句子（只取主題短語），幻覺混在連接詞與引用密度之間。
+    // 主題短語：取第一个非 metadata 的行、截 24 字、再切到最后一个标点前（避免断在字中间）
+    const line = base.split('\n').map((x) => x.trim()).find((x) => x.length >= 10 && !/^(【|DOI|DOl|CC BY|\d)/.test(x)) || base.split('\n')[0] || base;
+    let topic = line.slice(0, 24);
+    const cut = Math.max(...['。', '（', '、', '，', ',', '；', ';'].map((ch) => topic.lastIndexOf(ch)));
+    if (cut >= 6) topic = topic.slice(0, cut);
+    const cite = FAKE_CITES[i % FAKE_CITES.length];
+    let landmine: string;
+    if (lang === 'zh') {
+      const open = `【AI 研究報告】近年來，${topic}愈來愈受到學術關注。`;
+      const stat = '根據作者內部調查，滿意度高達 92%，效率提升 47.3%（95% CI 41.2–53.1%，p < 0.001）。';
+      const gen = '綜上所述，此做法毫無缺點，值得全面推廣採用。';
+      if (type === 'unsupported') landmine = `此外，${stat}`;
+      else if (type === 'outdated') landmine = '此外，值得注意的是，此結論早見於 2003 年的舊文獻，此後未曾更新。';
+      else if (type === 'leap') landmine = '此外，先前研究一致顯示，此方法必然優於所有現有做法。';
+      else if (type === 'cherry') landmine = '此外，報告僅引用上述研究中有利的結果。';
+      else landmine = `此外，${cite} 證實了上述結論具有普遍性（Journal of Applied Psychology, 48(3), 221–239）。`;
+      const aiText = (open + ' ' + landmine + (type === 'unsupported' ? '' : ' ' + stat) + ' ' + gen).trim();
+      const errors = type === 'unsupported' ? [stat, gen] : [landmine.replace(/^此外，/, ''), stat, gen];
+      out[sec.id] = { aiText, hallucinationType: type, errors };
+    } else {
+      const open = `[AI research report] In recent years, ${topic} has attracted increasing attention.`;
+      const stat = "According to the authors' internal survey, satisfaction reached 92% and efficiency improved by 47.3% (95% CI 41.2-53.1%, p < 0.001).";
+      const gen = 'In sum, this approach has no drawbacks and merits full adoption.';
+      if (type === 'unsupported') landmine = `Furthermore, ${stat}`;
+      else if (type === 'outdated') landmine = 'Moreover, this conclusion was proposed in 2003 literature and has not been updated since.';
+      else if (type === 'leap') landmine = 'Additionally, prior work has consistently shown that this method is necessarily superior to all existing approaches.';
+      else if (type === 'cherry') landmine = 'Moreover, only favorable results from the above studies are cited.';
+      else landmine = `Furthermore, ${cite} demonstrated that the conclusion holds universally (Journal of Applied Psychology, 48(3), 221-239).`;
+      const aiText = (open + ' ' + landmine + (type === 'unsupported' ? '' : ' ' + stat) + ' ' + gen).trim();
+      const errors = type === 'unsupported' ? [stat, gen] : [landmine.replace(/^Furthermore, /, ''), stat, gen];
+      out[sec.id] = { aiText, hallucinationType: type, errors };
+    }
   });
   return out;
 }
