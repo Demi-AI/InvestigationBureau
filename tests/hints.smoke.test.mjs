@@ -1,4 +1,5 @@
 // tests/hints.smoke.test.mjs — 步驟引擎 smoke test（純邏輯，無 DOM）
+// 已更新為新動線：委托→主張核對→證據板→結案。
 // 執行：node tests/hints.smoke.test.mjs
 import assert from 'node:assert/strict';
 import { createEngine, runSequence, STEPS } from '../hints.js';
@@ -10,116 +11,101 @@ function test(name, fn) {
   console.log(`ok - ${name}`);
 }
 
-test('初始狀態：提示讀取桌上的 AI 採購報告', () => {
+test('初始狀態：提示接收委託人交來的報告', () => {
   const engine = createEngine();
   const d = engine.derive();
-  assert.equal(d.stepId, 'read-report');
+  assert.equal(d.stepId, 'handoff');
   assert.match(d.objective, /報告/);
   assert.equal(d.evidenceCount, 0);
   assert.equal(d.totalEvidence, 3);
 });
 
-test('只收集 report 時：提示前往資料室', () => {
+test('收到報告後：提示到資料室收集原始資料', () => {
   const trace = runSequence([['scene:item', 'report']]);
   const last = trace[trace.length - 1];
-  assert.equal(last.stepId, 'go-archive');
+  assert.equal(last.stepId, 'collect-evidence');
   assert.match(last.objective, /資料室/);
   assert.equal(last.evidenceCount, 1);
 });
 
-test('收集 report＋archive 後：提示收集正式出版資料清單', () => {
+test('收集 report＋archive＋catalog 後：提示逐項核對主張', () => {
   const trace = runSequence([
     ['scene:item', 'report'],
     ['ib:scene-change', { scene: 'archive' }],
     ['scene:item', 'archive'],
+    ['scene:item', 'catalog'],
   ]);
   const last = trace[trace.length - 1];
-  assert.equal(last.stepId, 'collect-catalog');
-  assert.equal(last.evidenceCount, 2);
+  assert.equal(last.stepId, 'check-claims');
+  assert.match(last.objective, /核對/);
+  assert.match(STEPS['check-claims'].objective, /核對/);
+  assert.equal(last.evidenceCount, 3);
 });
 
-test('三份證物齊全後：沿動線提示前往教室並訪談', () => {
+test('核對進度推進：ib:claim-answered 逐項計入，三項後進入結案總結', () => {
   const trace = runSequence([
     ['scene:item', 'report'],
-    ['ib:scene-change', { scene: 'archive' }],
     ['scene:item', 'archive'],
     ['scene:item', 'catalog'],
+    ['ib:claim-answered', { claim: 0 }],
+    ['ib:claim-answered', { claim: 1 }],
   ]);
-  const afterEvidence = trace[trace.length - 1];
-  assert.equal(afterEvidence.stepId, 'go-school');
-  assert.equal(afterEvidence.evidenceCount, 3);
+  const mid = trace[trace.length - 1];
+  assert.equal(mid.stepId, 'check-claims');
+  assert.equal(mid.claimsCount, 2);
+  assert.equal(mid.totalClaims, 3);
 
-  const t2 = runSequence([
-    ['scene:item', 'report'],
-    ['ib:scene-change', { scene: 'archive' }],
-    ['scene:item', 'archive'],
-    ['scene:item', 'catalog'],
-    ['ib:scene-change', { scene: 'school' }],
-    ['ib:interview', { npc: 'student', questionId: 'q1' }],
-  ]);
-  assert.equal(t2[t2.length - 1].stepId, 'interview-teacher');
-  assert.match(STEPS['interview-student'].objective, /訪談/);
+  const engine = createEngine();
+  for (const id of ['report', 'archive', 'catalog']) engine.apply('scene:item', id);
+  engine.apply('ib:claim-answered', { claim: 0 });
+  engine.apply('ib:claim-answered', { claim: 1 });
+  engine.apply('ib:claim-answered', { claim: 2 });
+  assert.equal(engine.derive().stepId, 'done');
+  assert.equal(engine.derive().objective, '查看結案總結');
 });
 
-test('全部完成後：提示返回推理結案', () => {
+test('ib:board-done 事件：直接提示看結案總結', () => {
+  const trace = runSequence([['ib:board-done', { total: 3, max: 3 }]]);
+  const last = trace[trace.length - 1];
+  assert.equal(last.stepId, 'done');
+  assert.equal(last.boardDone, true);
+});
+
+test('舊事件 ib:verdict 仍相容（不再主要依賴）', () => {
   const trace = runSequence([
     ['scene:item', 'report'],
-    ['ib:scene-change', { scene: 'archive' }],
     ['scene:item', 'archive'],
     ['scene:item', 'catalog'],
-    ['ib:scene-change', { scene: 'school' }],
-    ['ib:interview', { npc: 'student', questionId: 'q1' }],
-    ['ib:interview', { npc: 'teacher', questionId: 'q1' }],
-  ]);
-  assert.equal(trace[trace.length - 1].stepId, 'final-verdict');
-  assert.match(trace[trace.length - 1].objective, /結案/);
-
-  const t2 = runSequence([
-    ['scene:item', 'report'],
-    ['ib:scene-change', { scene: 'archive' }],
-    ['scene:item', 'archive'],
-    ['scene:item', 'catalog'],
-    ['ib:scene-change', { scene: 'school' }],
-    ['ib:interview', { npc: 'student', questionId: 'q1' }],
-    ['ib:interview', { npc: 'teacher', questionId: 'q1' }],
     ['ib:verdict', { claim: 0, correct: true }],
     ['ib:verdict', { claim: 1, correct: true }],
     ['ib:verdict', { claim: 2, correct: true }],
   ]);
-  assert.equal(t2[t2.length - 1].stepId, 'done');
-  assert.equal(t2[t2.length - 1].objective, '結案');
+  assert.equal(trace[trace.length - 1].stepId, 'done');
 });
 
-test('亂序收集：先拿 archive 時仍先提示讀報告', () => {
+test('亂序收集：先拿 archive 時仍先提示接收報告', () => {
   const trace = runSequence([
     ['scene:item', 'archive'],
     ['scene:item', 'catalog'],
   ]);
-  assert.equal(trace[trace.length - 1].stepId, 'read-report');
+  assert.equal(trace[trace.length - 1].stepId, 'handoff');
 });
 
-test('錯誤判定不計入進度；重複事件不改變狀態', () => {
-  const engine = createEngine();
-  for (const id of ['report', 'archive', 'catalog']) engine.apply('scene:item', id);
-  engine.apply('ib:scene-change', { scene: 'school' });
-  engine.apply('ib:interview', { npc: 'student', questionId: 'q1' });
-  engine.apply('ib:interview', { npc: 'teacher', questionId: 'q1' });
-  assert.equal(engine.apply('ib:verdict', { claim: 0, correct: false }), false);
-  assert.equal(engine.derive().stepId, 'final-verdict');
-  assert.equal(engine.apply('scene:item', 'report'), false); // 重複收集
-  engine.apply('ib:verdict', { claim: 0, correct: true });
-  engine.apply('ib:verdict', { claim: 1, correct: true });
-  engine.apply('ib:verdict', { claim: 2, correct: true });
-  assert.equal(engine.derive().stepId, 'done');
-});
-
-test('reset 還原全部狀態', () => {
+test('重複事件不改變狀態；reset 還原全部狀態', () => {
   const engine = createEngine();
   engine.apply('scene:item', 'report');
+  assert.equal(engine.apply('scene:item', 'report'), false); // 重複收集
+  engine.apply('ib:claim-answered', { claim: 0 });
+  assert.equal(engine.apply('ib:claim-answered', { claim: 0 }), false); // 重複核對
+  engine.apply('ib:board-done', { total: 1, max: 3 });
+  assert.equal(engine.apply('ib:board-done', { total: 1, max: 3 }), false); // 重複結案
+
   engine.reset();
   const d = engine.derive();
-  assert.equal(d.stepId, 'read-report');
+  assert.equal(d.stepId, 'handoff');
   assert.equal(d.evidenceCount, 0);
+  assert.equal(d.claimsCount, 0);
+  assert.equal(d.boardDone, false);
   assert.deepEqual([...engine.state.visited], ['hub']);
 });
 
