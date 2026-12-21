@@ -121,8 +121,10 @@ export default function BlackboardWindow({ sections, onFinish, onClose }: Props)
           <span className="ibpf-portrait-stage">
             <img className="ibpf-portrait-img" src="/assets/characters/teacher.webp" alt="指導教授" />
           </span>
-          <strong>指導教授</strong>
-          <p>「把兩欄並排看——AI 最會在細節動手腳。」</p>
+          <div className="ibpf-teacher-card">
+            <strong>指導教授</strong>
+            <p>「把兩欄並排看——AI 最會在細節動手腳。」</p>
+          </div>
         </aside>
 
         {/* 證物袋：視窗外的右側獨立面板 */}

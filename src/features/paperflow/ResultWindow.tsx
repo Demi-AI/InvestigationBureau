@@ -43,8 +43,10 @@ export default function ResultWindow({ sections, results, onClose }: Props) {
           <span className="ibpf-portrait-stage">
             <img className="ibpf-portrait-img" src="/assets/characters/instructor.webp" alt="檔案管理員" />
           </span>
-          <strong>檔案管理員</strong>
+          <div className="ibpf-teacher-card">
+            <strong>檔案管理員</strong>
           <p>「電腦不會替你說謊，但會幫你記著錯在哪。」</p>
+          </div>
         </aside>
 
         <section className="ibpf-window ibpf-window-result" role="dialog" aria-modal="true" aria-label="採證結果">
