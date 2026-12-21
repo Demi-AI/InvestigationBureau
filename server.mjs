@@ -85,7 +85,7 @@ async function reportGenerate(req,res){
     const level=Number(parsed.level)===1?1:0;
     const caseCtx=buildCaseContext(level);
     const messages=[
-      {role:'system',content:'你是《幻覺調查局》的「AI 報告模擬器」，用来教學展示：生成一份「看似有據、但可能暗藏幻覺」的短篇評估報告。规则：繁體中文；150-250 字；至少三項主張，其中至少一項引用看似真實但無法核實的來源、一項把有限資料過度推論；可混入一項正確的主張；不要使用案件一的原始數字以外的新統計數字；文末不加任何標記。输出報告正文，不要標題以外的解释。'},
+      {role:'system',content:'你是《幻覺調查局》的「AI 報告模擬器」，用來教學展示：生成一份「看似有據、但可能暗藏幻覺」的短篇評估報告。規則：繁體中文；150-250 字；至少三項主張，其中至少一項引用看似真實但無法核實的來源、一項把有限資料過度推論；可混入一項正確的主張；不要使用案件一的原始數字以外的新統計數字；文末不加任何標記。輸出報告正文，不要標題以外的解釋。'},
       {role:'user',content:`主題：${topic}\n參考案件脈絡（僅供風格參考）：${caseCtx}`},
     ];
     let text,source='model';

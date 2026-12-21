@@ -303,6 +303,7 @@ export function createReportLab() {
     if (e.key === 'Escape' && isOpen()) close();
   });
 
+  if (typeof document !== 'undefined' && document.body) buildDom();
   return { open, close, isOpen };
 }
 

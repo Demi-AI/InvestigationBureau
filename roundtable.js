@@ -149,6 +149,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         </footer>
       </section>`;
     document.body.appendChild(overlay);
+    document.body.appendChild(fab);
 
     ui = {
       fab,
