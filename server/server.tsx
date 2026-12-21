@@ -303,8 +303,8 @@ async function interviewWrong(req:IncomingMessage,res:ServerResponse):Promise<vo
       const sys=await loadTool('interviewer');
       const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({paperTitle,wrongItems,speaker,history,wrongSummary})}],{maxTokens:1200,temperature:0.6,timeoutMs:30000});
       const data=parseJsonLoose(out);
-      const question=String(data?.question||'').trim();
-      const retryOptions=Array.isArray(data?.retryOptions)?data.retryOptions.filter((o:any)=>o&&String(o.text||'').trim()).map((o:any,i:number)=>({id:String(o.id||'r'+(i+1)),text:String(o.text).trim()})):[];
+      const question=toTraditional(String(data?.question||'').trim());
+      const retryOptions=Array.isArray(data?.retryOptions)?data.retryOptions.filter((o:any)=>o&&String(o.text||'').trim()).map((o:any,i:number)=>({id:String(o.id||'r'+(i+1)),text:toTraditional(String(o.text).trim())})):[];
       const correctOptionId=String(data?.correctOptionId||'');
       if(question&&retryOptions.length>=2&&retryOptions.some((o:any)=>o.id===correctOptionId)){
         sendJson(res,200,{speaker,question,retryOptions,correctOptionId,done:data?.done===true,sectionId:String(target.sectionId||''),source:'model'});
@@ -464,17 +464,21 @@ async function interviewAsk(req:IncomingMessage,res:ServerResponse):Promise<void
     let answer='';let modelAnswered=false;
     try{
       if(modelCircuitOpen())throw new Error('circuit-open');
-      const sys=await loadTool('interviewer')+'\n\n## 自由提問模式\n玩家會自己打字提問（例如「為什麼 opt-3 是錯的？」）。用你角色的口吻回答：先用一句話回應他的問題，再指出他判讀錯在哪，最後給正確答案的依據（引用原文要點）。120 字內、繁體中文、不要說自己是 AI。';
+      const sys=await loadTool('interviewer')+'\n\n## 自由提問模式\n玩家會自己打字提問（例如「為什麼 opt-3 是錯的？」）。用你角色的口吻回答：先用一句話回應他的問題，再指出他判讀錯在哪，最後給正確答案的依據。\n硬規則：(1) **只回一段純文字回答，不要回 JSON、不要加 code fence**；(2) 只用繁體中文，嚴禁簡體字；(3) 必須對照 context 的 originalText（原文摘取段），引用其中至少一句關鍵敘述來解釋判讀依據；(4) 120 字內；(5) 不要說自己是 AI。';
       const user=JSON.stringify({paperTitle:String(parsed.paperTitle||'這篇論文'),speaker:speakerName[speaker],question,context:ctx,history});
       const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:user}],{maxTokens:1500,temperature:0.7,timeoutMs:45000});
-      answer=String(out||'').trim();
+      // 模型可能依 interviewer 契約回 JSON：取 question 欄；否則取純文字
+      const po=parseJsonLoose(out);
+      const raw=(po&&typeof po==='object'&&typeof (po as any).question==='string')?String((po as any).question):String(out||'');
+      answer=toTraditional(raw.replace(/```[a-z]*\n?/g,'').replace(/```$/g,'').trim());
       if(!answer)throw new Error('empty content');
       modelAnswered=true;
       noteModelOk();
     }catch(e){logModelIssue('interview-ask',e);noteModelFail('interview-ask',e&&e.message)}
     if(!modelAnswered){
       const correct=(Array.isArray(ctx.correctTexts)?ctx.correctTexts:[]).join('；')||'見原文摘取段';
-      answer=`${speakerName[speaker]}：「这个问题问得好。这一段你漏选或误选了——正确做法是把报告里所有与原文不符的叙述都勾出来。依据：${correct}。还有哪里不清楚，随时再问。」`;
+      const orig=(typeof ctx.originalText==='string'?ctx.originalText:'').slice(0,60);
+      answer=toTraditional(`${speakerName[speaker]}：「這個問題問得好。這一段你漏選或誤選了——正確做法是把報告裡所有與原文不符的敘述都勾出來。對照原文：「${orig||correct}」……其餘判讀以此為準。還有哪裡不清楚，隨時再問。」`);
     }
     sendJson(res,200,{answer,source:modelAnswered?'model':'fallback'});
   }catch(e:any){if(/too large/.test(e.message))sendJson(res,413,{error:'請求過大'});else if(/JSON|Unexpected/.test(String(e)))sendJson(res,400,{error:'請求格式錯誤'});else sendJson(res,502,{error:e.message})}
