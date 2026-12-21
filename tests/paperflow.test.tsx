@@ -5,6 +5,7 @@ import './css-hook.tsx';
 //       上傳管線三端點（stub fetch）／PDF 簡單抽取／提示文案簡體字檢查
 // 執行：npx tsx --test tests/paperflow.test.tsx
 import assert from 'node:assert/strict';
+import { deflateSync } from 'node:zlib';
 import type { PaperSection, CheckResult } from '../src/features/paperflow/flow.ts';
 
 const {
@@ -31,7 +32,23 @@ const {
   requestWrongRound,
   extractPdfText,
   isReadableText,
+  extractPdfTextDeep,
 } = await import('../src/features/paperflow/flow.ts');
+
+/** 組一份最小 PDF（一個 FlateDecode content stream），回傳位元組。 */
+function buildPdf(contentStream: string, compress: boolean): Uint8Array {
+  const data = compress ? deflateSync(contentStream, { level: 9 }) : Buffer.from(contentStream, 'latin1');
+  let s = '%PDF-1.4\n';
+  s += '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n';
+  s += '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n';
+  s += '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>\nendobj\n';
+  s += `4 0 obj\n<< ${compress ? '/Filter /FlateDecode ' : ''}/Length ${data.length} >>\nstream\n`;
+  s += data.toString('latin1');
+  s += '\nendstream\nendobj\ntrailer\n<< /Root 1 0 R >>\n';
+  const out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i) & 0xff;
+  return out;
+}
 
 let passed = 0;
 async function test(name, fn) {
@@ -282,6 +299,31 @@ await test('requestWrongRound：呼叫 /api/interview-wrong，body 带 wrongItem
 });
 
 // ---------- PDF 簡單抽取 ----------
+
+await test('extractPdfTextDeep：壓縮 PDF（FlateDecode）的字面／十六進位／TJ 陣列文字都抽得出', async () => {
+  // 字面字串 Tj（壓縮串流）
+  const pdf1 = buildPdf('BT /F1 12 Tf 72 720 Td (Hello compressed PDF world. This paper studies AI hallucination.) Tj ET', true);
+  const t1 = await extractPdfTextDeep(pdf1);
+  assert.ok(t1.includes('Hello compressed PDF world'), '壓縮字面字串應抽出：' + t1);
+  // 十六進位字串 Tj
+  const pdf2 = buildPdf('BT <48656C6C6F2068657820776F726C64> Tj ET', true);
+  const t2 = await extractPdfTextDeep(pdf2);
+  assert.ok(t2.includes('Hello hex world'), '十六進位字串應抽出：' + t2);
+  // TJ 陣列（含 kerning 數字）
+  const pdf3 = buildPdf('BT [(Array text ) -250 (works well)] TJ ET', true);
+  const t3 = await extractPdfTextDeep(pdf3);
+  assert.ok(t3.includes('Array text') && t3.includes('works well'), 'TJ 陣列應抽出：' + t3);
+  // 未壓縮串流
+  const pdf4 = buildPdf('BT /F1 12 Tf (Uncompressed stream text works too.) Tj ET', false);
+  const t4 = await extractPdfTextDeep(pdf4);
+  assert.ok(t4.includes('Uncompressed stream text'), '未壓縮串流應抽出：' + t4);
+});
+
+await test('extractPdfTextDeep：纯图片 PDF（无文字层）回空字串', async () => {
+  const pdf = buildPdf('q 100 0 0 100 0 0 cm /Im0 Do Q', true);
+  const t = await extractPdfTextDeep(pdf);
+  assert.equal(t, '');
+});
 
 await test('isReadableText：正常論文可讀；二進位垃圾／替換字元濫用判為不可讀', () => {
   assert.equal(isReadableText('本研究探討 AI 幻覺的成因與檢測方法，引用了多篇文獻。The method section describes the dataset.'), true);

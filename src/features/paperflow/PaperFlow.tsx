@@ -13,7 +13,7 @@ import {
   EVT_UPLOADED,
   FLOW_HINTS,
   FLOW_SUBHINTS,
-  extractPdfText,
+  extractPdfTextDeep,
   isReadableText,
   nextStep,
   requestPaperUpload,
@@ -92,11 +92,11 @@ export default function PaperFlow() {
       if (isTextFile(file.name)) {
         text = await file.text();
       } else if (/\.pdf$/i.test(file.name)) {
-        // PDF：嘗試簡單文字抽取；抽不到就請玩家轉存 txt
-        const raw = await file.text();
-        text = extractPdfText(raw);
+        // PDF：深層抽取（解壓縮串流＋字面／十六進位字串）；抽不到就請玩家轉存 txt
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        text = await extractPdfTextDeep(bytes);
         if (!text) {
-          setError('這份 PDF 抽不出文字（可能是掃描檔）。請改傳 .txt 或 .md 檔。');
+          setError('這份 PDF 抽不出文字（可能是掃描檔或圖片型 PDF）。請改傳 .txt 或 .md 檔。');
           return;
         }
       } else {

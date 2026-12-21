@@ -324,6 +324,100 @@ export function extractPdfText(raw: string): string {
   return text.length >= 20 ? text : '';
 }
 
+// ---------- PDF 深層文字抽取（解壓縮串流＋字面／十六進位字串） ----------
+
+/** 解開 PDF 字面字串的跳脫序列（\n \r \t \b \f \( \) \\ 與八進位 \ddd）。 */
+function unescapePdfString(s: string): string {
+  return s
+    .replace(/\\([0-7]{1,3})/g, (_, oct: string) => String.fromCharCode(parseInt(oct, 8)))
+    .replace(/\\([\s\S])/g, (_, c: string) => {
+      switch (c) {
+        case 'n': return '\n';
+        case 'r': return '\r';
+        case 't': return '\t';
+        case 'b': return '\b';
+        case 'f': return '\f';
+        default: return c;
+      }
+    });
+}
+
+/** 解碼 PDF 十六進位字串（<48656C6C6F> → 位元組字串）。 */
+function decodeHexPdfString(hex: string): string {
+  const clean = hex.replace(/[^0-9A-Fa-f]/g, '');
+  let out = '';
+  for (let i = 0; i + 1 < clean.length; i += 2) {
+    out += String.fromCharCode(parseInt(clean.slice(i, i + 2), 16));
+  }
+  return out;
+}
+
+/** 從 PDF content stream（latin1 字串）抽出 Tj／TJ／十六進位字串的文字。 */
+function extractTextFromPdfContent(s: string): string[] {
+  const out: string[] = [];
+  let m: RegExpExecArray | null;
+  const reTj = /\(((?:[^()\\]|\\[\s\S])*)\)\s*Tj/g;
+  while ((m = reTj.exec(s)) !== null) out.push(unescapePdfString(m[1]));
+  const reHexTj = /<([0-9A-Fa-f\s]+)>\s*Tj/g;
+  while ((m = reHexTj.exec(s)) !== null) out.push(decodeHexPdfString(m[1]));
+  const reTJ = /\[((?:[^\[\]\\]|\\[\s\S])*)\]\s*TJ/g;
+  while ((m = reTJ.exec(s)) !== null) {
+    let part = '';
+    const reElem = /\(((?:[^()\\]|\\[\s\S])*)\)|<([0-9A-Fa-f\s]+)>/g;
+    let e: RegExpExecArray | null;
+    while ((e = reElem.exec(m[1])) !== null) {
+      part += e[1] !== undefined ? unescapePdfString(e[1]) : decodeHexPdfString(e[2]);
+    }
+    if (part.trim()) out.push(part);
+  }
+  return out;
+}
+
+/** 嘗試把位元組當 zlib（FlateDecode）解壓；失敗回 null。 */
+async function tryInflate(slice: Uint8Array): Promise<Uint8Array | null> {
+  if (typeof DecompressionStream === 'undefined' || slice.length < 2) return null;
+  try {
+    const ds = new DecompressionStream('deflate');
+    const ab = slice.buffer.slice(slice.byteOffset, slice.byteOffset + slice.byteLength) as ArrayBuffer;
+    const stream = new Blob([ab]).stream().pipeThrough(ds);
+    const buf = await new Response(stream).arrayBuffer();
+    return new Uint8Array(buf);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * PDF 深層文字抽取：掃描所有 stream…endstream 區塊，能解壓（FlateDecode）的就解壓，
+ * 再從內容抽 Tj／TJ／十六進位字串。只保留可讀fragment（過 isReadableText）。
+ * 回傳空字串代表抽不到（掃描檔／純圖片 PDF）。
+ */
+export async function extractPdfTextDeep(bytes: Uint8Array): Promise<string> {
+  const latin1 = new TextDecoder('latin1').decode(bytes);
+  const collected: string[] = [];
+  const re = /stream\r\n|stream\r|stream\n/g;
+  let m: RegExpExecArray | null;
+  let count = 0;
+  while ((m = re.exec(latin1)) !== null && count < 300) {
+    // 跳過 'endstream' 裡的 'stream'
+    if (m.index >= 3 && latin1.slice(m.index - 3, m.index) === 'end') continue;
+    count++;
+    const dataStart = m.index + m[0].length;
+    const endIdx = latin1.indexOf('endstream', dataStart);
+    if (endIdx < 0) continue;
+    let dataEnd = endIdx;
+    while (dataEnd > dataStart && (latin1[dataEnd - 1] === '\r' || latin1[dataEnd - 1] === '\n')) dataEnd--;
+    const slice = bytes.slice(dataStart, dataEnd);
+    const inflated = await tryInflate(slice);
+    const content = inflated ? new TextDecoder('latin1').decode(inflated) : latin1.slice(dataStart, dataEnd);
+    collected.push(...extractTextFromPdfContent(content));
+  }
+  const readable = collected
+    .map((t) => t.replace(/\s+/g, ' ').trim())
+    .filter((t) => t.length >= 2 && isReadableText(t));
+  return readable.join(' ');
+}
+
 /**
  * 判斷文字是否為「可讀內容」而非二進位垃圾（掃描檔殘留、壓縮串、損壞編碼）。
  * 計算有意義字元（中文、英文、數字、常見標點、空白）佔全文的比例；
