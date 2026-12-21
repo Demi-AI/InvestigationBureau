@@ -6,7 +6,7 @@
 //   派發 'ib:interview'（detail={npc, questionId}）於首次答完一題時。
 // 腳本內容嚴格依案件事實，不含捏造數字。
 
-import type { NpcId } from '../../types.ts';
+import type { NpcId } from '../../types.tsx';
 
 /** 單題腳本：id＝題目唯一識別、q＝問題文字、a＝回答文字 */
 export interface ScriptItem {

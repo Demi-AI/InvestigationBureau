@@ -9,7 +9,7 @@ import type {IncomingMessage,ServerResponse} from 'node:http';
 import {createReadStream} from 'node:fs';
 import {stat,readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
-import {INTERVIEW_ORDER,INTERVIEW_CHARACTERS,buildCaseContext,toTraditional} from '../src/data/interview-data.ts';
+import {INTERVIEW_ORDER,INTERVIEW_CHARACTERS,buildCaseContext,toTraditional} from '../src/data/interview-data.tsx';
 
 // 讀取 .env（不依賴外部套件；格式：KEY=VALUE，一行一個，# 開頭為註解）
 async function loadEnv():Promise<void>{try{const t=await readFile(resolve(process.cwd(),'.env'),'utf8');for(const line of t.split('\n')){const m=line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)\s*$/);if(m&&!(m[1]in process.env))process.env[m[1]]=m[2].replace(/^["']|["']$/g,'')}}catch{}}

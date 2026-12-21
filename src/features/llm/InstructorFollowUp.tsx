@@ -5,7 +5,7 @@
 // 提示詞組合與 fetch 邏輯保留在 llm.ts（SYSTEM_PROMPT／askInstructor）。
 
 import { useEffect, useRef, useState } from 'react';
-import { askInstructor, setDisplayHandler } from './llm.ts';
+import { askInstructor, setDisplayHandler } from './llm.tsx';
 
 /** 追問卡自動收合時間（毫秒） */
 const AUTO_HIDE_MS = 30000;

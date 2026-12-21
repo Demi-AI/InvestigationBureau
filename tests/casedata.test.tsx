@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-import { PROBLEM_TYPES, CASES } from '../src/data/case-data.ts';
-import CASES_DEFAULT from '../src/data/case-data.ts';
+import { PROBLEM_TYPES, CASES } from '../src/data/case-data.tsx';
+import CASES_DEFAULT from '../src/data/case-data.tsx';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -120,7 +120,7 @@ test('全部文字無簡體字', () => {
   scan(PROBLEM_TYPES, 'PROBLEM_TYPES');
   scan(CASES, 'CASES');
   // 原始檔純文字也掃一次（含註解）
-  const src = readFileSync(join(HERE, '..', 'src', 'data', 'case-data.ts'), 'utf8');
+  const src = readFileSync(join(HERE, '..', 'src', 'data', 'case-data.tsx'), 'utf8');
   for (const ch of src) {
     assert.ok(!SIMP.has(ch), `case-data.ts 原始檔含簡體字「${ch}」`);
   }

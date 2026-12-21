@@ -11,9 +11,9 @@
 //   派發 'ib:board-done'（detail={total, max, perClaim}）
 
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
-import type { ClaimAnswer, ClaimScore, ReportClaim } from '../../types.ts';
-import { scoreClaim } from './board.ts';
-import { CASES, PROBLEM_TYPES } from '../../data/case-data.ts';
+import type { ClaimAnswer, ClaimScore, ReportClaim } from '../../types.tsx';
+import { scoreClaim } from './board.tsx';
+import { CASES, PROBLEM_TYPES } from '../../data/case-data.tsx';
 
 // 每項主張的作答草稿
 type Draft = { evidence: string; type: string; reason: string };

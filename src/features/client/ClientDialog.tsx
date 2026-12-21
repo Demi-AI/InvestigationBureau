@@ -8,7 +8,7 @@
 // 相容舊 API：掛載時註冊 window.IBClient = { startIntro(level?), summary(result), isOpen() }。
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { IB_CLIENT, introFor, readLevel, summarize, type SummaryResult } from './client.ts';
+import { IB_CLIENT, introFor, readLevel, summarize, type SummaryResult } from './client.tsx';
 
 // 三檔總結標籤（原 client.ts UI 區的常數，隨 UI 一併搬來）
 const TIER_LABEL: Record<string, string> = {

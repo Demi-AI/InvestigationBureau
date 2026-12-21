@@ -7,7 +7,7 @@
 // 開啟入口已場景化：監聽 window 事件 'ib:roundtable'（由 3D 場景的圓桌熱點派發）→ open()。
 // 純邏輯段落可在 node 測試（無 DOM 環境時自動跳過 UI 組裝）。
 
-import type { NpcId } from '../../types.ts';
+import type { NpcId } from '../../types.tsx';
 
 // ---------- 純資料與邏輯（可在 node 測試） ----------
 

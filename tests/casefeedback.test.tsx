@@ -1,11 +1,11 @@
 // Node 測試環境：先把 *.css 解析鉤子掛上（必須在被測模組之前）
-import './css-hook.ts';
+import './css-hook.tsx';
 // tests/casefeedback.test.ts — 個人化結案回饋卡（casefeedback.ts，純邏輯、無 DOM）
 // 執行：node --test tests/casefeedback.test.ts
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 // 被測模組用動態 import：確保 css-hook 的解析鉤子先註冊（處理 *.css）
-const { buildFeedback } = await import('../src/features/casefeedback/casefeedback.ts');
+const { buildFeedback } = await import('../src/features/casefeedback/casefeedback.tsx');
 
 let passed = 0;
 function test(name, fn) {
@@ -179,7 +179,7 @@ test('無簡體字：casefeedback.ts 與 casefeedback.css 全文掃描', () => {
     '给齐实范复声头备并广异张归录态总惊戏战护报担拟拥摆敌数断无旧术机杀权条构标检欢汉汤沟泽洁测浏润涨渐渔温湿滚满滤灭灯灵灾炉炼牺牵犹状独环现疗疯盘睁险' +
     '处备变叙单'
   ).split(''));
-  for (const file of ['src/features/casefeedback/casefeedback.ts', 'src/features/casefeedback/casefeedback.css']) {
+  for (const file of ['src/features/casefeedback/casefeedback.tsx', 'src/features/casefeedback/casefeedback.css']) {
     const text = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
     for (const ch of text) {
       assert.ok(!SIMP.has(ch), `${file} 含簡體字「${ch}」`);

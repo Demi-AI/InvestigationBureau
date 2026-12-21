@@ -42,7 +42,7 @@
  * import type 引入；three 為執行期動態 import（無 WebGL 時自動降級），
  * 因此內部以寬鬆型別承載，不影響行為。
  */
-import type { EvidenceId, NpcId, SceneEngine } from '../types.ts';
+import type { EvidenceId, NpcId, SceneEngine } from '../types.tsx';
 
 /**
  * 3D 熱點定義（scene3d 內部形態：pos 為世界座標，與 types.ts 的通用

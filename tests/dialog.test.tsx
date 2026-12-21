@@ -1,5 +1,5 @@
 // Node 測試環境：先把 *.css 解析鉤子掛上（必須在被測模組之前）
-import './css-hook.ts';
+import './css-hook.tsx';
 // 幻覺調查局 — dialog.ts 腳本資料 smoke test
 // 執行：node --test tests/dialog.test.ts
 // 驗證：
@@ -9,7 +9,7 @@ import './css-hook.ts';
 // 4. 案件關鍵事實關鍵字存在（防止與事實矛盾）
 
 // 被測模組用動態 import：確保 css-hook 的解析鉤子先註冊（處理 *.css）
-const { IB_SCRIPTS, IB_NPCS } = await import('../src/features/dialog/dialog.ts');
+const { IB_SCRIPTS, IB_NPCS } = await import('../src/features/dialog/dialog.tsx');
 
 let failures = 0;
 const ok = (cond, msg) => {

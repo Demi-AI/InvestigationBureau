@@ -7,8 +7,8 @@
 // Esc／點擊遮罩關閉。
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { IB_SCRIPTS } from './dialog.ts';
-import type { NpcScript, ScriptItem } from './dialog.ts';
+import { IB_SCRIPTS } from './dialog.tsx';
+import type { NpcScript, ScriptItem } from './dialog.tsx';
 
 const STORE_ANSWERS = 'hbi-interviews-v1';
 const STORE_STATE = 'hbi-v3';

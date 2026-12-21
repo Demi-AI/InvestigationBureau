@@ -1,6 +1,6 @@
 // SceneMount.tsx — 3D 場景引擎的薄掛載元件（React 版）
 // scene3d.ts 是 three.js 引擎，本元件不改它：只渲染一個容器 <div class="scene">，
-// 在 useEffect 裡動態 import('../scene/scene3d.ts') 載入引擎。
+// 在 useEffect 裡動態 import('../scene/scene3d.tsx') 載入引擎。
 //
 // 掛載方式（已讀 scene3d.ts 確認）：
 //   - scene3d.ts 在模組載入完成時會自動執行 window.IBScene3D = createScene3D()
@@ -31,7 +31,7 @@ export default function SceneMount() {
     (async () => {
       try {
         // 動態載入引擎；模組 side effect 會註冊 window.IBScene3D（此處不重複註冊）。
-        await import('./scene3d.ts');
+        await import('./scene3d.tsx');
         if (disposed) return;
         const engine = window.IBScene3D;
         if (!engine) {

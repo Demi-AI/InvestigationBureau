@@ -25,7 +25,7 @@ import {
   sourceBadge,
   generateReport,
   currentLevel,
-} from './reportlab.ts';
+} from './reportlab.tsx';
 
 /** 生成結果形態（與 generateReport 回傳一致）。 */
 interface LabResult {

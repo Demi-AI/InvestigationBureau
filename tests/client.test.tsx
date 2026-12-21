@@ -1,5 +1,5 @@
 // Node 測試環境：先把 *.css 解析鉤子掛上（必須在被測模組之前）
-import './css-hook.ts';
+import './css-hook.tsx';
 // tests/client.test.ts — 委託人角色（client.ts）＋ hints 新步驟引擎（純邏輯，無 DOM）
 // 執行：node --test tests/client.test.ts
 import assert from 'node:assert/strict';
@@ -10,8 +10,8 @@ const {
   introFor,
   normalizeResult,
   summarize,
-} = await import('../src/features/client/client.ts');
-const { createEngine, runSequence, STEPS } = await import('../src/features/hints/hints.ts');
+} = await import('../src/features/client/client.tsx');
+const { createEngine, runSequence, STEPS } = await import('../src/features/hints/hints.tsx');
 
 let passed = 0;
 function test(name, fn) {

@@ -13,7 +13,7 @@
  */
 import assert from 'node:assert/strict';
 // Node 測試環境：先把 *.css 解析鉤子掛上（必須在被測模組之前）
-import './css-hook.ts';
+import './css-hook.tsx';
 
 let IB_SCENES3D: any;
 let ROOM_3D: any;
@@ -22,7 +22,7 @@ let createCollectGate: any;
 let activateHotspot: any;
 let isAimedAt: any;
 try {
-  const scene3d: any = await import('../src/scene/scene3d.ts');
+  const scene3d: any = await import('../src/scene/scene3d.tsx');
   ({ IB_SCENES3D, ROOM_3D, isInsideRoom, createCollectGate, activateHotspot, isAimedAt } = scene3d);
 } catch (err: any) {
   console.log(`SKIP：src/scene/scene3d.ts 尚在平行遷移中，無法 import，略過 worldui 測試（${String(err?.message || err).split('\n')[0]}）`);

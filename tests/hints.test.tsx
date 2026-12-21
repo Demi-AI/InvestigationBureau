@@ -1,11 +1,11 @@
 // Node 測試環境：先把 *.css 解析鉤子掛上（必須在被測模組之前）
-import './css-hook.ts';
+import './css-hook.tsx';
 // tests/hints.test.ts — 步驟引擎 smoke test（純邏輯，無 DOM）
 // 已更新為新動線：委托→主張核對→證據板→結案。
 // 執行：node --test tests/hints.test.ts
 import assert from 'node:assert/strict';
 // 被測模組用動態 import：確保 css-hook 的解析鉤子先註冊（處理 *.css）
-const { createEngine, runSequence, STEPS } = await import('../src/features/hints/hints.ts');
+const { createEngine, runSequence, STEPS } = await import('../src/features/hints/hints.tsx');
 
 let passed = 0;
 function test(name, fn) {

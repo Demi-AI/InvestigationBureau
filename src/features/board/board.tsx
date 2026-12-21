@@ -4,7 +4,7 @@
 // 說明：UI 已改寫為 React 元件 BoardPanel.tsx（import 本檔的 scoreClaim）；
 //       本檔只保留可測試的純函式，不做任何 DOM 操作、不註冊 window.IBBoard。
 
-import type { ClaimScore } from '../../types.ts';
+import type { ClaimScore } from '../../types.tsx';
 
 // ---------------------------------------------------------------------------
 // 純函式：計分（測試直接使用，不碰 DOM）

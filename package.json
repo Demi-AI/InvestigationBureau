@@ -5,9 +5,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "start": "vite build && node server/server.ts",
-    "serve": "node server/server.ts",
-    "test": "node --test tests/"
+    "start": "vite build && tsx server/server.tsx",
+    "serve": "tsx server/server.tsx",
+    "test": "tsx --test tests/"
   },
   "dependencies": {
     "react": "^18.3.1",
@@ -19,6 +19,7 @@
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@types/three": "^0.187.0",
+    "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vite": "^8.4.5"
   }

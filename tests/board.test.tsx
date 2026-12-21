@@ -1,10 +1,10 @@
 // Node 測試環境：先把 *.css 解析鉤子掛上（必須在被測模組之前）
-import './css-hook.ts';
+import './css-hook.tsx';
 // tests/board.test.ts — 證據板計分邏輯測試（純函式，無 DOM，使用 stub case-data）
 // 執行：node --test tests/board.test.ts
 import assert from 'node:assert/strict';
 // 被測模組用動態 import：確保 css-hook 的解析鉤子先註冊（處理 *.css）
-const { scoreClaim } = await import('../src/features/board/board.ts');
+const { scoreClaim } = await import('../src/features/board/board.tsx');
 
 // --- stub case-data（依契約，不使用真實 case-data.js） ---
 const STUB_PROBLEM_TYPES = {

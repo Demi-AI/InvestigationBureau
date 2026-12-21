@@ -4,8 +4,8 @@
 // （'ib:claim-answered'）已移至 InstructorFollowUp.tsx（React 元件）。
 // 追問文字透過 setDisplayHandler 註冊的回呼送出（元件負責顯示）。
 
-import { CASES } from '../../data/case-data.ts';
-import type { CaseData } from '../../types.ts';
+import { CASES } from '../../data/case-data.tsx';
+import type { CaseData } from '../../types.tsx';
 
 export const SYSTEM_PROMPT = `你是《幻覺調查局》遊戲中的「林教官」，一位嚴格但耐心的調查教官，正在指導學生核對 AI 報告。
 規則：

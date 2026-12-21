@@ -11,7 +11,7 @@ import type { ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-import { buildCaseContext, toTraditional, INTERVIEW_ORDER, INTERVIEW_CHARACTERS } from '../src/data/interview-data.ts';
+import { buildCaseContext, toTraditional, INTERVIEW_ORDER, INTERVIEW_CHARACTERS } from '../src/data/interview-data.tsx';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
@@ -69,7 +69,8 @@ async function waitForServer(proc: ChildProcess, timeoutMs = 15000): Promise<voi
 
 test('server smoke：API 語意與靜態檔路由', async t => {
   // 以子程序啟動（worktree 無 .env，LLM_ENDPOINT 為空 → 模型服務未設定）
-  child = spawn(process.execPath, [join(ROOT, 'server', 'server.ts')], {
+  const tsxCli = join(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs');
+  child = spawn(process.execPath, [tsxCli, join(ROOT, 'server', 'server.tsx')], {
     cwd: ROOT,
     env: { ...process.env, PORT: String(PORT), LLM_ENDPOINT: '', LLM_MODEL: '' },
     stdio: ['ignore', 'pipe', 'pipe'],

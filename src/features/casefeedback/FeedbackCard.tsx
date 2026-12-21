@@ -9,7 +9,7 @@
 // 相容舊 API：掛載時註冊 window.IBCaseFeedback = { show(result), hide() }。
 
 import { useEffect, useRef, useState } from 'react';
-import { buildFeedback } from './casefeedback.ts';
+import { buildFeedback } from './casefeedback.tsx';
 
 type FeedbackResult = ReturnType<typeof buildFeedback>;
 

@@ -1,5 +1,5 @@
 // Node 測試環境：先把 *.css 解析鉤子掛上（必須在被測模組之前）
-import './css-hook.ts';
+import './css-hook.tsx';
 // tests/reportlab.test.ts — AI 報告模擬 Lab 純邏輯測試（無 DOM，stub fetch）
 // 執行：node --test tests/reportlab.test.ts
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ const {
   buildRequestBody,
   sourceBadge,
   generateReport,
-} = await import('../src/features/reportlab/reportlab.ts');
+} = await import('../src/features/reportlab/reportlab.tsx');
 
 let passed = 0;
 function test(name, fn) {

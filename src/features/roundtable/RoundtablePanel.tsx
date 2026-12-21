@@ -18,8 +18,8 @@ import {
   appendHistory,
   requestRound,
   readLevel,
-} from './roundtable.ts';
-import type { HistoryEntry } from './roundtable.ts';
+} from './roundtable.tsx';
+import type { HistoryEntry } from './roundtable.tsx';
 
 /** 對話串中的單則訊息（提問／角色回覆／錯誤提示）。 */
 type Message =

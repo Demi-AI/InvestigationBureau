@@ -1,5 +1,5 @@
 // Node 測試環境：先把 *.css 解析鉤子掛上（必須在被測模組之前）
-import './css-hook.ts';
+import './css-hook.tsx';
 // tests/roundtable.test.ts — 四人圓桌訪談面板（純邏輯，無 DOM）
 // 涵蓋：示範問題資料／來源徽章對應／history 維護／請求 body 組裝／requestRound（stub fetch）
 // 執行：node --test tests/roundtable.test.ts
@@ -15,7 +15,7 @@ const {
   appendHistory,
   buildRequestBody,
   requestRound,
-} = await import('../src/features/roundtable/roundtable.ts');
+} = await import('../src/features/roundtable/roundtable.tsx');
 
 let passed = 0;
 async function test(name, fn) {

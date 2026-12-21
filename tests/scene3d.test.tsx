@@ -15,7 +15,7 @@ import {
   createCollectGate,
   activateHotspot,
   createScene3D,
-} from '../src/scene/scene3d.ts';
+} from '../src/scene/scene3d.tsx';
 
 let passed = 0;
 function test(name, fn) {

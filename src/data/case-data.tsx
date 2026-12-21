@@ -3,7 +3,7 @@
 // Schema 為固定契約（UI 依賴），欄位名不可更改。
 // 由 case-data.js 遷移，內容零改變；僅新增型別標註。
 
-import type { CaseData, ProblemType } from '../types.ts';
+import type { CaseData, ProblemType } from '../types.tsx';
 
 export const PROBLEM_TYPES: Record<ProblemType, string> = {
   fake_source: '虛構來源',        // 引用根本不存在的文獻

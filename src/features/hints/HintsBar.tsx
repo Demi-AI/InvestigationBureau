@@ -8,7 +8,7 @@
 // 舊事件 'ib:verdict'、'ib:interview' 仍相容。
 
 import { useEffect, useRef, useState } from 'react';
-import { createEngine, FEEDBACK_OK, FEEDBACK_RETRY, pick } from './hints.ts';
+import { createEngine, FEEDBACK_OK, FEEDBACK_RETRY, pick } from './hints.tsx';
 
 /** 提示輪播間隔（毫秒） */
 const ROTATE_MS = 9000;
@@ -94,7 +94,7 @@ export default function HintsBar() {
   // ---------- 掛載：事件監聽、全域 API、輪播 ----------
   useEffect(() => {
     // 動態載入委託人角色（原 hints.ts 於 UI 初始化時載入；失敗不影響提示系統）
-    import('../client/client.ts').catch(() => {
+    import('../client/client.tsx').catch(() => {
       /* 委託人模組載入失敗不影響提示系統 */
     });
 
