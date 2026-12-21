@@ -93,9 +93,9 @@ export default function ResultWindow({ sections, results, onClose }: Props) {
             })}
           </ol>
 
-          <button type="button" className="ibpf-primary" onClick={onClose}>
-            返回調查室 →
-          </button>
+          <div className="ibpf-primary ibpf-hint-static" aria-disabled="true">
+            返回調查室 →（看完請按 × 關閉，再點上方「調查局本部」頁簽）
+          </div>
         </section>
       </div>
     </div>
