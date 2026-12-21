@@ -318,3 +318,37 @@
   .ibpf-teacher, .ibpf-archivist { flex: none; width: 100%; }
   .ibpf-cols { grid-template-columns: 1fr; }
 }
+/* ---- 論文核對模式外殼（App.tsx 使用）：全畫面置中视窗，蓋在主遊戲上、指引手指（z-60/61）之下 ---- */
+.ibpf-mode-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow: auto;
+  background: radial-gradient(120% 120% at 50% 0%, #0e2a33f2 0%, #071a20fa 100%);
+}
+.ibpf-mode-wrap .ibpf-root {
+  width: min(960px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ibpf-mode-close {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 52;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid #cda976;
+  background: #0b232b;
+  color: #e9c98b;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.ibpf-mode-close:hover { background: #143845; }

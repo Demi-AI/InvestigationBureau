@@ -55,6 +55,33 @@ export default function PaperFlow() {
     return () => window.removeEventListener('ib:scene-change', onScene);
   }, []);
 
+  // 指引系統：每一步用手指指標指向要點的元素＋右下角小提醒視窗（文案照腳本）。
+  useEffect(() => {
+    const g = (window as any).IBGuide;
+    if (!g) return;
+    const t = setTimeout(() => {
+      if (step === 'upload') {
+        g.pointAt('#ibpf-upload-btn', { hint: '請上傳一篇論文（支援 .txt／.md／.pdf）', placement: 'top', pulse: true });
+      } else if (step === 'classroom') {
+        if (!atBoard) g.pointAt('#ibpf-to-classroom-btn', { hint: '請切換到教室——走到黑板前', placement: 'top', pulse: true });
+        else g.pointAt('#ibpf-blackboard-btn', { hint: '請走到黑板前，點選黑板開始逐段核對', placement: 'top', pulse: true });
+      } else if (step === 'blackboard') {
+        g.hint('比對黑板左右兩欄：左邊原文、右邊 AI 幻覺版。可以點取證物袋，選出正確判讀後送出。');
+      } else if (step === 'library') {
+        if (!atComputer) g.pointAt('#ibpf-to-library-btn', { hint: '請到圖書館看結果——走到電腦前面', placement: 'top', pulse: true });
+        else g.pointAt('#ibpf-computer-btn', { hint: '請點選電腦，查看你的採證結果與總分等級', placement: 'top', pulse: true });
+      } else if (step === 'interview') {
+        g.hint('請回到調查室，坐到圓桌——教官、教師與檔案管理員想聊聊你判讀錯的那幾段。');
+      } else if (step === 'done') {
+        g.hide();
+      }
+    }, 90);
+    return () => clearTimeout(t);
+  }, [step, atBoard, atComputer]);
+
+  // 離開論文模式時收起指引
+  useEffect(() => () => { (window as any).IBGuide?.hide(); }, []);
+
   /** 讀檔 → 呼叫三段管線 → 派發 'ib:paper-uploaded' → 进入 classroom。 */
   const handleFile = useCallback(async (file: File) => {
     setError('');
@@ -139,7 +166,7 @@ export default function PaperFlow() {
               e.target.value = '';
             }}
           />
-          <button type="button" className="ibpf-primary" disabled={busy} onClick={() => fileRef.current?.click()}>
+          <button type="button" id="ibpf-upload-btn" className="ibpf-primary" disabled={busy} onClick={() => fileRef.current?.click()}>
             {busy ? '處理中……' : '選擇檔案 →'}
           </button>
           {busy && <p className="ibpf-busy">{UPLOAD_BUSY}</p>}
@@ -153,11 +180,11 @@ export default function PaperFlow() {
           <h2>教室 · 黑板</h2>
           <p>論文《{data.title}》已分成 {data.sections.length} 段贴上黑板。</p>
           {!atBoard ? (
-            <button type="button" className="ibpf-primary" onClick={() => setAtBoard(true)}>
+            <button type="button" id="ibpf-to-classroom-btn" className="ibpf-primary" onClick={() => setAtBoard(true)}>
               前往教室，走到黑板前 →
             </button>
           ) : (
-            <button type="button" className="ibpf-primary" onClick={() => { setStep('blackboard'); setShowBoard(true); }}>
+            <button type="button" id="ibpf-blackboard-btn" className="ibpf-primary" onClick={() => { setStep('blackboard'); setShowBoard(true); }}>
               點黑板，開始逐段核對 →
             </button>
           )}
@@ -185,11 +212,11 @@ export default function PaperFlow() {
           <h2>圖書館 · 電腦</h2>
           <p>請到圖書館看結果——檔案管理員已把你的採證紀錄存進電腦。</p>
           {!atComputer ? (
-            <button type="button" className="ibpf-primary" onClick={() => setAtComputer(true)}>
+            <button type="button" id="ibpf-to-library-btn" className="ibpf-primary" onClick={() => setAtComputer(true)}>
               前往圖書館，走到電腦前 →
             </button>
           ) : (
-            <button type="button" className="ibpf-primary" onClick={() => setShowResult(true)}>
+            <button type="button" id="ibpf-computer-btn" className="ibpf-primary" onClick={() => setShowResult(true)}>
               點電腦查看採證結果 →
             </button>
           )}
