@@ -6,7 +6,7 @@
 
 ## 遊戲系統
 
-- **場景引擎（scene2d.js）**：固定視角場景插畫＋可點擊熱點，Hover 高亮、淡入淡出過場、證物防重複收集。
+- **場景引擎（scene25d.js）**：2.5D 場景——插畫貼在微弧形平面上，滑鼠移動有攝影機視差，熱點為 floating 3D 發光標記（Hover 放大、點擊縮放動畫），淡入淡出過場、證物防重複收集；無 WebGL 環境自動降級為平面模式。舊平面版 scene2d.js 保留備用。
 - **情境式提示（hints.js）**：依調查進度自動給出下一步提示（讀報告→資料室取證→教室訪談→推理結案），判定正確或錯誤時給出鼓勵性回饋，不直接透露答案。
 - **NPC 訪談（dialog.js）**：林教官、檔案管理員、學生、教師四位角色，各有立繪（載入失敗時自動降級為文字徽章）與案件連動的腳本問答， answered 狀態持久化。
 - **資產（assets/）**：場景與角色立繪置於 `assets/scenes/`、`assets/characters/`，清單見 `assets/manifest.js`。
@@ -21,6 +21,7 @@
 
 ```
 node tests/scene2d.test.mjs
+node tests/scene25d.test.mjs
 node tests/hints.smoke.test.mjs
 node tests/dialog.smoke.mjs
 ```
