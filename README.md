@@ -14,19 +14,28 @@
 ## 二、遊戲流程（核心功能）
 
 1. **前導教材**（`src/features/prequel/`）：鑑識教官講解「什麼是 AI 幻覺」（定義＋五類型＋案例），分頁推進；看完才能進入遊戲。3D 桌面也有「📖 什麼是 AI 幻覺」按鈕可隨時重看（含離開／返回）。
-2. **3D 場景／第一人稱**（`src/scene/`）：桌面熱點（電腦＝上傳論文、黑板＝核對、圓桌＝訪談），支援第一人稱漫遊與準星互動。
-3. **上傳論文**（`.txt`／`.md`／`.pdf`）：PDF 三層讀取（見五、PDF 管線）。
-4. **教室黑板雙欄核對**（`src/features/paperflow/`）：左欄＝原文摘取段、右欄＝AI 幻覺報告（同覆蓋、可逐句核對）；**證物袋為複選**——玩家要把報告裡所有錯誤敘述勾出來；漏選或誤選都算錯。
-5. **圖書館結果報告**（`ResultWindow`）：答錯處數分級＋逐段明細（漏選／誤選／正確答案／解說）。
-6. **圓桌訪談追問**（`WrongInterview`）：答錯的段落由教官／教師／檔案管理員輪流追問；追問時**附上原文與 AI 報告**讓玩家再核一次；回答後給正確答案＋解說。
-7. **歷史紀錄**（`src/features/history/`）：localStorage 持久化；明細可展開／收合；右下角單筆清除＋工具列清空全部；**不計算平均得分**。
+2. **開場兩段指引**：一進遊戲手指先指「📖 什麼是 AI 幻覺」教材（先了解幻覺再辦案）；讀完關閉後才改指調查電腦（上傳）。讀教材中手指收起不打斷閱讀。
+3. **3D 場景／第一人稱**（`src/scene/`）：桌面熱點（電腦＝上傳論文、黑板＝核對、圓桌＝訪談、資料室電腦＝採證結果），支援第一人稱漫遊與準星互動；**場景切換一律由玩家點上方頁簽**（調查局本部／資料室／教室），系統只出手指＋文字引導、不自動切場景。
+4. **上傳論文**（`.txt`／`.md`／`.pdf`）：PDF 三層讀取（見五、PDF 管線）。
+5. **教室黑板雙欄核對**（`src/features/paperflow/`）：左欄＝原文摘取段、右欄＝AI 幻覺報告（同覆蓋、可逐句核對）；**證物袋為複選**——玩家要把報告裡所有錯誤敘述勾出來；漏選或誤選都算錯。指導教授立繪站視窗旁（3D 立体舞台：聚光＋底座＋浮動）。
+6. **資料室結果報告**（`ResultWindow`）：檔案管理員立繪在旁；答錯處數分級＋逐段明細（漏選／誤選／正確答案／解說）。
+7. **圓桌訪談追問**（`WrongInterview`）：看完結果按 × 關閉 → 手指引導點「調查局本部」頁簽回調查室 → 再引導點圓桌 → 才跳出追問視窗；答錯段落由教官／指導教授／檔案管理員輪流追問，**左邊立繪隨提問者切換**（指導教授在左側時鏡像面向右）；追問時附上原文與 AI 報告再核一次；回答後給正確答案＋解說。
+8. **歷史紀錄**（`src/features/history/`）：localStorage 持久化；明細可展開／收合；右下角單筆清除＋工具列清空全部；**不計算平均得分**。
+
+**指引與提示慣例**：
+
+- 手指**點到目標即消失**，直到下一步指新目標才再出現；提示盒按 × 後 15 秒內不重彈（跟隨間隔不會讓 × 失效）。
+- 視窗內所有場景操作按鈕（前往教室／點黑板／前往資料室／點電腦／返回調查室）皆為**純提示、不可點擊**——實際操作回到 3D 頁簽與熱點。
 
 ## 三、AI 幻覺報告怎麼產生（LLM 管線）
 
 - **模型路徑**：`server.tsx` 把 `Skill/reference/hallucinator.md`（含「真實 AI 幻覺報告」風格規範：宏稱開場＋連接詞鏈＋假引用掛真期刊＋假統計整套自洽＋泛化結尾、不寫 limitation）當 system prompt，送上游 LLM 改寫摘取段，並要求回傳 `errors`（埋入的幻覺敘述）。
 - **Fallback 路徑**（模型熔斷／逾時時）：`hallucinateFallback`（`src/data/paper-flow.tsx`）用摘取段句子＋連接詞揉成報告主體，雷句（虛構引用／捏造統計／過度推論）插在句間，覆蓋與左欄相同、可核對。
 - **證物袋選項**：`evidenceFallback` 以 `errors`（正確項）＋摘取段中確實存在的敘述（干擾項）生成複選選項；位置輪動避免正確答案固定在前。
-- **熔斷器**：任何一次模型失敗 → 斷路 120s 直接走 fallback；啟動時探測（探測需給足 maxTokens，推理型模型會把小 token 燒在內部推理）。
+- **逐段並行生成**：幻覺報告改逐段呼叫模型（並發 3）——單呼叫整批產出輸出 token 過大、推理模型耗數分鐘；並行後總時間≈最慢一波，單段失敗只走該段 fallback。
+- **maxTokens 6000**：推理型模型要「先想完再寫」，token 給不夠會回空內容（曾因此觸發熔斷）。
+- **回應快取**：`/api/paper-hallucinate` 與 `/api/paper-evidence` 以輸入 sha256 快取——同一份檔案第二次起秒回；加上 OCR 快取與**開機暖機**，上傳速度穩定。
+- **熔斷器**：任何一次模型失敗 → 斷路 120s 直接走 fallback；啟動時探測（探測需給足 maxTokens）。
 - **幻覺類型六鍵**：`fake_source`／`unsupported`／`outdated`／`leap`／`cherry`／`sound`；模型自創的 type 會被歸位到六鍵（保留模型 aiText/errors）。
 
 ## 四、評分契約（固定規則，LLM 不碰）
@@ -99,9 +108,10 @@ npx tsx --test tests/*.test.tsx   # 測試（目錄寫法會 ERR_UNSUPPORTED_DIR
 ## 九、慣例與限制
 
 - 全專案 `.ts`／`.tsx`＋`.css`；**產出文字一律繁體中文**（偵測腳本 `/tmp/simplified-scan.mjs`，`server/simp2trad.tsx` 與部分測試的偵測字集為既定例外）。
-- 事件契約（window CustomEvent）：`ib:prequel-done`、`ib:scene-change`、`ib:paper-uploaded`、`ib:section-checked`、`ib:flow-grade`、`ib:interview-wrong`、`ib:firstperson`、`ib:show-teach`、`ib:history`。
+- 事件契約（window CustomEvent）：`ib:prequel-done`、`ib:scene-change`、`ib:paper-uploaded`、`ib:section-checked`、`ib:flow-grade`、`ib:interview-wrong`、`ib:interview-speaker`（提問者切換、dock 立繪跟著換）、`ib:firstperson`、`ib:show-teach`、`ib:history`、`ib:flow-state`、`ib:scene-hint`、`ib:close-paper`、`scene:item`、`ib:talk`、`ib:board`、`ib:roundtable`。
+- 命名慣例：**資料室**（不寫圖書館）、**指導教授**（不寫教師）、調查局本部＝調查室（hub）。
 - localStorage 鍵：`hbi-prequel-done`、`hbi-history`。
-- 已知限制：`assets/characters/` 無 `archivist.webp`（3D 與結果頁沿用 `instructor.webp`）；圓桌三角色目前為 emoji 頭像；上游 LLM 為推理型模型，生成一段約 17–35 秒（timeout 已設 60s）。
+- 已知限制：`assets/characters/` 無 `archivist.webp`（3D 與結果頁沿用 `instructor.webp`）；圓桌三角色追問頭像為 emoji；上游 LLM 為推理型模型，單段約 10–35 秒（並發 3、timeout 60s）；同一檔案第二次上傳因快取約 1 秒。
 
 ## 十、附錄：研究來源（幻覺報告風格規範）
 
