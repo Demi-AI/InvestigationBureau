@@ -1,7 +1,7 @@
 // PaperFlow.tsx — 論文核對主流程狀態機元件（幻覺調查局）。
 // 步驟：upload → classroom → blackboard → library → interview → done。
 // 每一步的情境提示文案由本元件管理（FLOW_HINTS／FLOW_SUBHINTS，不依賴 HintsBar）。
-// 事件：上传完成派發 'ib:paper-uploaded'；黑板與結算事件由 BlackboardWindow 派發；
+// 事件：上傳完成派發 'ib:paper-uploaded'；黑板與結算事件由 BlackboardWindow 派發；
 //       'ib:interview-wrong' 由 WrongInterview 派發。整合階段由主代理在 App.tsx 掛載本元件。
 // class 前綴 ibpf-；樣式見 paperflow.css。
 
@@ -28,14 +28,14 @@ function isTextFile(name: string): boolean {
   return /\.(txt|md)$/i.test(name);
 }
 
-/** PaperFlow：論文核對主流程（default export，整合阶段由 App.tsx 接線）。 */
+/** PaperFlow：論文核對主流程（default export，整合階段由 App.tsx 接線）。 */
 export default function PaperFlow() {
   const [step, setStep] = useState<FlowStep>('upload');
   const [data, setData] = useState<PaperFlowData | null>(null);
   const [results, setResults] = useState<CheckResult[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  // classroom／library：玩家是否已「走到定點」（监听场景事件或按按钮模擬）
+  // classroom／library：玩家是否已「走到定點」（監聽場景事件或按按钮模擬）
   const [atBoard, setAtBoard] = useState(false);
   const [atComputer, setAtComputer] = useState(false);
   // 視窗開關
@@ -43,7 +43,7 @@ export default function PaperFlow() {
   const [showResult, setShowResult] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
-  // 监听 'ib:scene-change'（3D 場景引擎派發，detail {scene}）：
+  // 監聽 'ib:scene-change'（3D 場景引擎派發，detail {scene}）：
   // 到 classroom 視為抵達教室；到 archive（圖書館）視為抵達圖書館。
   useEffect(() => {
     const onScene = (e: Event) => {
@@ -82,7 +82,7 @@ export default function PaperFlow() {
   // 離開論文模式時收起指引
   useEffect(() => () => { (window as any).IBGuide?.hide(); }, []);
 
-  /** 讀檔 → 呼叫三段管線 → 派發 'ib:paper-uploaded' → 进入 classroom。 */
+  /** 讀檔 → 呼叫三段管線 → 派發 'ib:paper-uploaded' → 進入 classroom。 */
   const handleFile = useCallback(async (file: File) => {
     setError('');
     setBusy(true);
@@ -123,7 +123,7 @@ export default function PaperFlow() {
     }
   }, []);
 
-  /** 黑板全部核完：累计结果、推进到 library。 */
+  /** 黑板全部核完：累計結果、推進到 library。 */
   const finishBoard = useCallback((r: CheckResult[]) => {
     setResults(r);
     setStep((s) => (s === 'blackboard' ? nextStep('blackboard')! : 'library'));
@@ -133,7 +133,7 @@ export default function PaperFlow() {
 
   return (
     <div className="ibpf-root" data-step={step}>
-      {/* 情境提示条（調查員口吻，内部文案，不依赖 HintsBar） */}
+      {/* 情境提示條（調查員口吻，內部文案，不依賴 HintsBar） */}
       <aside className="ibpf-hint" role="status" aria-live="polite">
         <span className="ibpf-hint-icon" aria-hidden>📋</span>
         <div>
@@ -178,7 +178,7 @@ export default function PaperFlow() {
       {step === 'classroom' && data && (
         <div className="ibpf-panel">
           <h2>教室 · 黑板</h2>
-          <p>論文《{data.title}》已分成 {data.sections.length} 段贴上黑板。</p>
+          <p>論文《{data.title}》已分成 {data.sections.length} 段貼上黑板。</p>
           {!atBoard ? (
             <button type="button" id="ibpf-to-classroom-btn" className="ibpf-primary" onClick={() => setAtBoard(true)}>
               前往教室，走到黑板前 →
