@@ -1,6 +1,7 @@
-// WrongInterview.tsx — 圓桌追問：把玩家答錯的段落整理成上下文（哪些段、選錯什麼、
-// 正確答案），呼叫現有 POST /api/interview-round 讓鑑識教官／教師／檔案管理員
-// 輪流追問；每輪給選項讓玩家重新判讀，全數通過後恭喜玩家讀完一篇論文。
+// WrongInterview.tsx — 圓桌追問：把玩家答錯的段落整理成上下文，呼叫
+// POST /api/interview-wrong 讓鑑識教官／教師／檔案管理員輪流追問。
+// 每輪附上「論文原文摘取段」與「AI 幻覺版報告」並排，玩家看著內容重新複選；
+// 回答後給正確答案（該段所有錯誤敘述）＋解說。全數通過後恭喜玩家讀完一篇論文。
 // 掛載時派發 'ib:interview-wrong'（detail：答錯段摘要），供其他系統記錄。
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -28,16 +29,20 @@ interface Props {
   onDone: () => void;
 }
 
-/** 圓桌追問元件：逐段追問答錯的判讀。 */
+/** 圓桌追問元件：逐段追問答錯的判讀（複選＋原文／AI 報告並排＋解答解說）。 */
 export default function WrongInterview({ paperTitle, sections, results, onDone }: Props) {
   const turns = useMemo(() => buildInterviewTurns(sections, results), [sections, results]);
   const [turn, setTurn] = useState(0);
-  const [picked, setPicked] = useState('');
+  const [pickedIds, setPickedIds] = useState<string[]>([]);
   const [resolved, setResolved] = useState<boolean | null>(null); // null=未回答
   const [npcReply, setNpcReply] = useState('');
   const [busy, setBusy] = useState(false);
 
   const current = turns[turn];
+  const currentSection = useMemo(
+    () => sections.find((x) => x.id === current?.sectionId) || null,
+    [sections, current],
+  );
   const interviewer = INTERVIEWERS[turn % INTERVIEWERS.length];
 
   // 掛載時通報答錯摘要（'ib:interview-wrong'）
@@ -49,7 +54,7 @@ export default function WrongInterview({ paperTitle, sections, results, onDone }
     );
   }, [paperTitle, turns]);
 
-  // 每一輪提問出場時，把上下文送到 /api/interview-round 取角色台詞（失敗時用本地備援）
+  // 每一輪提問出場時，把上下文送到 /api/interview-wrong 取角色台詞（失敗時用本地備援）
   const askNpc = useCallback(async () => {
     if (!current) return;
     setBusy(true);
@@ -59,11 +64,10 @@ export default function WrongInterview({ paperTitle, sections, results, onDone }
         sectionId: current.sectionId,
         index: current.index,
         title: current.title,
-        hallucinationType: '',
-        chosenId: '',
-        chosenText: '',
-        correctId: current.correctId,
-        correctText: current.options.find((o) => o.id === current.correctId)?.text || '',
+        hallucinationType: current.hallucinationType,
+        missedTexts: current.missedTexts,
+        extraTexts: current.extraTexts,
+        correctTexts: currentSection ? currentSection.evidence.options.filter((o) => o.correct).map((o) => o.text) : [],
         explain: current.explain,
       };
       const data = await requestWrongRound({ paperTitle, wrongItem, speaker: interviewer.npc, history: [] });
@@ -75,7 +79,7 @@ export default function WrongInterview({ paperTitle, sections, results, onDone }
     } finally {
       setBusy(false);
     }
-  }, [current, paperTitle, interviewer.npc]);
+  }, [current, currentSection, paperTitle, interviewer.npc]);
 
   useEffect(() => {
     if (current) askNpc();
@@ -99,19 +103,19 @@ export default function WrongInterview({ paperTitle, sections, results, onDone }
     );
   }
 
-  const handlePick = (id: string) => {
+  const togglePick = (id: string) => {
     if (resolved !== null) return;
-    setPicked(id);
+    setPickedIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   };
 
   const handleConfirm = () => {
-    if (!current || !picked || resolved !== null) return;
-    const ok = evaluateRetry(picked, current.correctId);
+    if (!current || resolved !== null) return;
+    const ok = evaluateRetry(pickedIds, current.correctIds);
     setResolved(ok);
   };
 
   const handleNext = () => {
-    setPicked('');
+    setPickedIds([]);
     setResolved(null);
     if (turn + 1 >= turns.length) {
       onDone();
@@ -119,6 +123,8 @@ export default function WrongInterview({ paperTitle, sections, results, onDone }
       setTurn((t) => t + 1);
     }
   };
+
+  const correctTexts = currentSection ? currentSection.evidence.options.filter((o) => o.correct).map((o) => o.text) : [];
 
   return (
     <section className="ibpf-window ibpf-window-interview" role="dialog" aria-modal="true" aria-label="圓桌追問">
@@ -136,36 +142,48 @@ export default function WrongInterview({ paperTitle, sections, results, onDone }
       </div>
 
       {npcReply && <p className="ibpf-interview-q">{npcReply}</p>}
-      <p className="ibpf-interview-context">
-        第 {current.index + 1} 段「{current.title}」——你先前在這一段選錯了判讀。這一次，重新來。
-      </p>
 
-      <div className="ibpf-bag-options" role="radiogroup" aria-label="重答選項">
+      {/* 原文與 AI 報告並排：玩家看著內容再核一次 */}
+      <div className="ibpf-interview-docs">
+        <div className="ibpf-interview-doc">
+          <small className="ibpf-doc-tag">論文原文（摘取段）</small>
+          <p>{currentSection ? currentSection.originalText : ''}</p>
+        </div>
+        <div className="ibpf-interview-doc ibpf-interview-doc-ai">
+          <small className="ibpf-doc-tag">AI 產出（含幻覺）</small>
+          <p>{currentSection ? currentSection.aiText : ''}</p>
+        </div>
+      </div>
+
+      <div className="ibpf-bag-options" role="group" aria-label="重答選項（複選）">
         {current.options.map((o) => (
           <button
             key={o.id}
             type="button"
-            role="radio"
-            aria-checked={picked === o.id}
-            className={`ibpf-option ${picked === o.id ? 'ibpf-option-selected' : ''} ${
-              resolved !== null && o.id === current.correctId ? 'ibpf-option-right' : ''
-            } ${resolved !== null && picked === o.id && o.id !== current.correctId ? 'ibpf-option-wrong' : ''}`}
+            role="checkbox"
+            aria-checked={pickedIds.includes(o.id)}
+            className={`ibpf-option ${pickedIds.includes(o.id) ? 'ibpf-option-selected' : ''} ${
+              resolved !== null && o.correct ? 'ibpf-option-right' : ''
+            } ${resolved !== null && pickedIds.includes(o.id) && !o.correct ? 'ibpf-option-wrong' : ''}`}
             disabled={resolved !== null}
-            onClick={() => handlePick(o.id)}
+            onClick={() => togglePick(o.id)}
           >
-            <span className="ibpf-option-id">{o.id}</span>
+            <span className="ibpf-option-id">{pickedIds.includes(o.id) ? '☑' : '☐'} {o.id}</span>
             <span className="ibpf-option-text">{o.text}</span>
           </button>
         ))}
       </div>
 
       {resolved === null ? (
-        <button type="button" className="ibpf-primary" disabled={!picked} onClick={handleConfirm}>
-          回答
+        <button type="button" className="ibpf-primary" onClick={handleConfirm}>
+          送出重答（已勾 {pickedIds.length} 項）
         </button>
       ) : (
         <div className={`ibpf-interview-feedback ${resolved ? 'ibpf-interview-ok' : 'ibpf-interview-bad'}`}>
-          <strong>{resolved ? '這次答對了。' : '還是錯——但至少你再看過一次原文。'}</strong>
+          <strong>{resolved ? '這次全勾對了。' : '還沒勾齊——但至少你再看過一次原文與報告。'}</strong>
+          <p className="ibpf-interview-answer">
+            正確答案（該段所有錯誤敘述）：{correctTexts.map((t, i) => `${i + 1}. ${t}`).join('；')}
+          </p>
           <p>{current.explain}</p>
           <button type="button" className="ibpf-primary" onClick={handleNext}>
             {turn + 1 >= turns.length ? '完成訪談 →' : '下一題 →'}
@@ -175,4 +193,3 @@ export default function WrongInterview({ paperTitle, sections, results, onDone }
     </section>
   );
 }
-

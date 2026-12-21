@@ -10,6 +10,7 @@ import {
   checkedCount,
   countWrong,
   gradeOf,
+  wrongRateOf,
   EVT_FLOW_GRADE,
   EVT_SECTION_CHECKED,
   GRADE_LABELS,
@@ -37,21 +38,23 @@ export default function BlackboardWindow({ sections, onFinish, onClose }: Props)
   const done = useMemo(() => total > 0 && checkedCount(results, sections) >= total, [results, sections, total]);
   const wrong = countWrong(results, sections);
 
-  const handleSend = (chosenId: string) => {
+  const handleSend = (chosenIds: string[]) => {
     if (!section) return;
-    const right = section.evidence.options.find((o) => o.correct);
-    const correct = !!right && right.id === chosenId;
-    const result: CheckResult = { sectionId: section.id, chosenId, correct };
+    // 複選判定：漏選＝correct 選項沒勾到；誤選＝勾了非 correct 選項
+    const missed = section.evidence.options.filter((o) => o.correct && !chosenIds.includes(o.id)).map((o) => o.id);
+    const extra = chosenIds.filter((id) => { const o = section.evidence.options.find((x) => x.id === id); return !!o && !o.correct; });
+    const correct = missed.length === 0 && extra.length === 0;
+    const result: CheckResult = { sectionId: section.id, chosenIds, missed, extra, correct };
     const next = appendCheck(results, result);
     setResults(next);
     window.dispatchEvent(
       new CustomEvent(EVT_SECTION_CHECKED, { detail: { sectionId: section.id, correct, index: section.index } }),
     );
     if (checkedCount(next, sections) >= total) {
-      // 全部核完：結算並派發 'ib:flow-grade'
-      const w = countWrong(next, sections);
-      const grade = gradeOf(w);
-      window.dispatchEvent(new CustomEvent(EVT_FLOW_GRADE, { detail: { grade, wrong: w, total } }));
+      // 全部核完：結算並派發 'ib:flow-grade'（答錯率分級）
+      const rate = wrongRateOf(next, sections);
+      const grade = gradeOf(rate);
+      window.dispatchEvent(new CustomEvent(EVT_FLOW_GRADE, { detail: { grade, rate, total } }));
       onFinish(next);
     } else {
       setCursor((c) => Math.min(c + 1, total - 1));

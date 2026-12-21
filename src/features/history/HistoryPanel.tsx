@@ -16,12 +16,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   buildDetail,
+  clearSessions,
   enterFirstPerson,
   formatDate,
   loadSessions,
   recordSession,
+  removeSession,
   summarize,
 } from './history.tsx';
+import Prequel from '../prequel/Prequel.tsx';
 import type { HistorySession } from './history.tsx';
 
 // 對主流程暴露的紀錄寫入 API（結案時呼叫）。
@@ -37,6 +40,7 @@ const GRADE_DESC: Record<string, string> = {
 /** 歷史紀錄瀏覽面板（預設收起）。 */
 export default function HistoryPanel() {
   const [open, setOpen] = useState(false);
+  const [showTeach, setShowTeach] = useState(false);
   const [sessions, setSessions] = useState<HistorySession[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -94,6 +98,10 @@ export default function HistoryPanel() {
   const sum = summarize(sessions);
   const selected = sessions.find((s) => s.id === selectedId) || null;
 
+  if (showTeach) {
+    return <Prequel onExit={() => setShowTeach(false)} onFinish={() => setShowTeach(false)} />;
+  }
+
   if (!open) return null;
 
   return (
@@ -112,11 +120,20 @@ export default function HistoryPanel() {
             <p className="ibh-summary">
               共 {sum.count} 筆紀錄
               {sum.best ? <>・最佳等級 {sum.best}</> : null}
-              {sum.count ? <>・平均得分 {sum.avgScore}</> : null}
             </p>
-            <button className="ibh-fp" onClick={() => enterFirstPerson()}>
-              ◉ 進入第一人稱觀看
-            </button>
+            <div className="ibh-toolbar-actions">
+              <button className="ibh-fp" onClick={() => enterFirstPerson()}>
+                ◉ 進入第一人稱觀看
+              </button>
+              <button className="ibh-fp ibh-teach" onClick={() => setShowTeach(true)}>
+                📖 觀看：什麼是 AI 幻覺
+              </button>
+              {sum.count ? (
+                <button className="ibh-clear" onClick={() => { clearSessions(); setSessions(loadSessions()); }}>
+                  🗑 清空全部
+                </button>
+              ) : null}
+            </div>
           </div>
 
           {!sessions.length ? (
@@ -134,6 +151,14 @@ export default function HistoryPanel() {
                       </small>
                     </span>
                     <span className="ibh-score">{s.score} / {s.total}</span>
+                  </button>
+                  <button
+                    className="ibh-remove"
+                    aria-label={`移除紀錄 ${s.title}`}
+                    title="移除這筆紀錄"
+                    onClick={() => { removeSession(s.id); setSessions(loadSessions()); }}
+                  >
+                    ✕
                   </button>
                   {selectedId === s.id ? (
                     <div className="ibh-detail">

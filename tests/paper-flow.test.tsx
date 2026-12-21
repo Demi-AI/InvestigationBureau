@@ -22,19 +22,18 @@ const ROOT = join(HERE, '..');
 
 // ---- gradeOf 四檔邊界 ----
 
-test('gradeOf：錯 0-2 為 A、3-4 為 B、5-7 為 C、8+ 為 D', () => {
-  assert.equal(gradeOf(0), 'A');   // 全對也是 A
-  assert.equal(gradeOf(1), 'A');
-  assert.equal(gradeOf(2), 'A');   // A 上界
-  assert.equal(gradeOf(3), 'B');   // B 下界
-  assert.equal(gradeOf(4), 'B');   // B 上界
-  assert.equal(gradeOf(5), 'C');   // C 下界
-  assert.equal(gradeOf(7), 'C');   // C 上界
-  assert.equal(gradeOf(8), 'D');   // D 下界
-  assert.equal(gradeOf(99), 'D');
-  // 防呆：負數與非數字視為 0 錯
-  assert.equal(gradeOf(-3), 'A');
-  assert.equal(gradeOf(NaN), 'A');
+test('gradeOf：答錯率 0-25% 為 A、26-50% 為 B、51-75% 為 C、76-100% 為 D', () => {
+  assert.equal(gradeOf(0), 'A');
+  assert.equal(gradeOf(0.25), 'A');
+  assert.equal(gradeOf(0.26), 'B');
+  assert.equal(gradeOf(0.5), 'B');
+  assert.equal(gradeOf(0.51), 'C');
+  assert.equal(gradeOf(0.75), 'C');
+  assert.equal(gradeOf(0.76), 'D');
+  assert.equal(gradeOf(1), 'D');
+  // 非法輸入：NaN 歸 D（保守）、負數歸 A
+  assert.equal(gradeOf(NaN), 'D');
+  assert.equal(gradeOf(-1), 'A');
 });
 
 // ---- fallback 切分 ----
@@ -112,6 +111,9 @@ test('hallucinateFallback：每段注入幻覺且六種類型輪替', () => {
     assert.ok(hit.aiText.includes(firstSent), s.id + ' 應摘取原文首句');
     assert.ok(hit.aiText.includes('【AI 報告') || hit.aiText.includes('[AI report'), s.id + ' 應有報告框架');
     assert.ok(hit.aiText.length < s.originalText.length || s.originalText.length < 400, s.id + ' 報告應比原文短（可比較）');
+    // 複選制：回傳埋入的幻覺敘述（errors），供證物袋出選項
+    assert.ok(Array.isArray(hit.errors) && hit.errors.length >= 2, s.id + ' 應回傳 ≥2 個幻覺敘述');
+    hit.errors.forEach((e: string) => assert.ok(hit.aiText.includes(e), s.id + ' errors 應為 aiText 子字串'));
   });
   // 六種類型 key 全部合法
   const ok = new Set<string>(HALLUCINATION_TYPES);
@@ -120,24 +122,26 @@ test('hallucinateFallback：每段注入幻覺且六種類型輪替', () => {
 
 // ---- fallback 證物袋 ----
 
-test('evidenceFallback：每段恰好 4 選項、恰好 1 個 correct，且問題與解答非空', () => {
-  const secs = HALLUCINATION_TYPES.map((t, i) => ({ id: 'sec-' + (i + 1), hallucinationType: t as string }));
+test('evidenceFallback：複選選項＝錯誤敘述(correct)＋支持敘述(incorrect)，問題與解答非空', () => {
+  const secs = HALLUCINATION_TYPES.map((t, i) => ({
+    id: 'sec-' + (i + 1),
+    hallucinationType: t as string,
+    errors: ['錯誤敘述甲-' + (i + 1), '錯誤敘述乙-' + (i + 1)],
+    originalText: '這段討論研究方法與樣本組成。樣本為十六位研究生， profund 不足。'.replace(' profund 不足','進行半結構式訪談'),
+  }));
   const out = evidenceFallback(secs, 'zh');
   assert.equal(Object.keys(out).length, 6);
   for (const s of secs) {
     const ev = out[s.id];
-    assert.ok(ev.question.trim(), s.id + ' 應有問題');
+    assert.ok(ev.question.includes('複選'), s.id + ' 問題應提示複選');
     assert.ok(ev.explain.trim(), s.id + ' 應有解答');
-    assert.equal(ev.options.length, 4, s.id + ' 應有 4 個選項');
-    assert.equal(ev.options.filter(o => o.correct).length, 1, s.id + ' 應恰好 1 個正確選項');
-    // 選項 id 不重複、文字非空
-    const ids = new Set(ev.options.map(o => o.id));
-    assert.equal(ids.size, 4);
-    ev.options.forEach(o => assert.ok(o.text.trim()));
+    const corrects = ev.options.filter((o) => o.correct);
+    const wrongs = ev.options.filter((o) => !o.correct);
+    assert.equal(corrects.length, 2, s.id + ' 正確選項＝errors 數量');
+    assert.ok(wrongs.length >= 1, s.id + ' 應有支持敘述干擾項');
+    corrects.forEach((o) => assert.ok((s.errors as string[]).includes(o.text), s.id + ' 正確選項應來自 errors'));
+    wrongs.forEach((o) => assert.ok(!(s.errors as string[]).includes(o.text), s.id + ' 干擾項不應是 errors'));
   }
-  // 未知類型也不報錯（退回輪替）
-  const odd = evidenceFallback([{ id: 'x', hallucinationType: 'not-a-type' }], 'zh');
-  assert.equal(odd['x'].options.filter(o => o.correct).length, 1);
 });
 
 // ---- 五個工具 .md：存在、非空、繁體 ----

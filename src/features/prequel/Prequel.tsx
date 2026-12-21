@@ -10,11 +10,11 @@
 import { useMemo, useState } from 'react';
 import HALLUCINATION_INTRO from './hallucination-intro.ts';
 import { buildPrequelPages, nextPageIndex, prevPageIndex, PREQUEL_DONE_EVENT } from './prequel-logic.ts';
-import './prequel.css';
 
 interface PrequelProps {
   /** 完成（按下「進入調查局」）時呼叫，整合層可借此收起前導畫面。 */
-  onFinish?: () => void;
+  onFinish?: () => void;  /** 檢視模式（從歷史區進入）：提供離開按钮回原頁面 */
+  onExit?: () => void;
 }
 
 /** 渲染頁內區塊（list／cards／sources 各有樣式）。 */
@@ -62,7 +62,7 @@ function BlockView({ block }: { block: ReturnType<typeof buildPrequelPages>[numb
  * 前導畫面：全畫面覆蓋層，左側鑑識教官立繪（聚光燈＋浮動光影做 3D 感），
  * 右側教材卡（教官台詞＋本頁重點），底部進度圓點與「下一步」按鈕。
  */
-export default function Prequel({ onFinish }: PrequelProps) {
+export default function Prequel({ onFinish, onExit }: PrequelProps) {
   const pages = useMemo(() => buildPrequelPages(HALLUCINATION_INTRO), []);
   const [index, setIndex] = useState(0);
   const [done, setDone] = useState(false);
@@ -132,6 +132,11 @@ export default function Prequel({ onFinish }: PrequelProps) {
               ))}
             </div>
             <div className="ibpq-actions">
+              {onExit ? (
+                <button type="button" className="ibpq-back" onClick={onExit}>
+                  ✕ 離開／返回
+                </button>
+              ) : null}
               <button type="button" className="ibpq-back" onClick={goPrev} disabled={index === 0}>
                 ← 上一頁
               </button>

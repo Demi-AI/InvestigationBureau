@@ -22,18 +22,18 @@ export interface PaperSection {
 /** 一份完整論文流程資料。 */
 export interface PaperFlowData { title: string; lang: 'zh' | 'en'; sections: PaperSection[] }
 
-/** 玩家核對結果（單一段落）。 */
-export interface CheckResult { sectionId: string; chosenId: string; correct: boolean }
+/** 玩家核對結果（單一段落、複選）：與 features/paperflow/flow.ts 的契約一致。 */
+export interface CheckResult { sectionId: string; chosenIds: string[]; missed: string[]; extra: string[]; correct: boolean }
 
-/** 計分等級：A 錯 0-2、B 錯 3-4、C 錯 5-7、D 錯 8+。 */
+/** 計分等級：A 答錯率 0-25%、B 26-50%、C 51-75%、D 76-100%。 */
 export type Grade = 'A' | 'B' | 'C' | 'D';
 
-/** 依答錯題數計分（固定規則，LLM 不碰計分）。 */
-export function gradeOf(wrongCount: number): Grade {
-  const n = Number.isFinite(wrongCount) ? Math.max(0, Math.floor(wrongCount)) : 0;
-  if (n <= 2) return 'A';
-  if (n <= 4) return 'B';
-  if (n <= 7) return 'C';
+/** 依答錯率計分（固定規則，LLM 不碰計分）。 */
+export function gradeOf(wrongRate: number): Grade {
+  const r = Number.isFinite(wrongRate) ? Math.min(1, Math.max(0, wrongRate)) : 1;
+  if (r <= 0.25) return 'A';
+  if (r <= 0.5) return 'B';
+  if (r <= 0.75) return 'C';
   return 'D';
 }
 
@@ -179,25 +179,25 @@ const HALLUCINATION_INJECTIONS: Record<HallucinationType, (lang: 'zh' | 'en') =>
 };
 
 /** Fallback 幻覺生成：重組原文結構（框架＋句讀邊界插入幻覺＋捏造統計結尾），六種類型依序輪替。回傳以 section id 為鍵。 */
-export function hallucinateFallback(sections: { id: string; originalText: string }[], lang: 'zh' | 'en' = 'zh'): Record<string, { aiText: string; hallucinationType: HallucinationType }> {
-  const out: Record<string, { aiText: string; hallucinationType: HallucinationType }> = {};
+export function hallucinateFallback(sections: { id: string; originalText: string }[], lang: 'zh' | 'en' = 'zh'): Record<string, { aiText: string; hallucinationType: HallucinationType; errors: string[] }> {
+  const out: Record<string, { aiText: string; hallucinationType: HallucinationType; errors: string[] }> = {};
   sections.forEach((sec, i) => {
     const type = HALLUCINATION_TYPES[i % HALLUCINATION_TYPES.length];
     const base = String(sec.originalText || '').trim();
     const inj = HALLUCINATION_INJECTIONS[type](lang);
-    // 右欄要像「一份含幻覺的 AI 報告」：摘取原文前幾句當報告主體（短句、可比較），
-    // 再接一顆明確的雷（虛構引用／捏造數字／過度推論…），讓玩家找得到、也核得了。
-    // 絕不整段照抄原文——否則幻覺埋在幾千字的牆裡等於沒有。
-    const sentences = base.split(/(?<=[。！？.!?])\s*/).filter((x) => x && x.trim());
-    const core = sentences.slice(0, Math.min(3, sentences.length)).join('');
-    const frame = lang === 'zh'
-      ? '【AI 報告・幻覺改寫】AI 以「看似合理、但可能與事實不符或查無依據」的方式改寫這一段（幻覺的定義見前導教材）：'
-      : '[AI report - hallucinated rewrite] Rewritten to sound plausible, though it may conflict with facts or lack evidence:';
+    // 右欄＝一份「含多處幻覺」的 AI 報告：摘取段原文＋型別雷＋捏造統計＋過度推論結尾。
+    // errors 回傳這三句雷，供證物袋出複選選項（玩家要把錯的都勾出來）。
+    const stat = lang === 'zh'
+      ? '根據作者內部調查，此方法的使用滿意度高達 92%，效率提升 47%。'
+      : "According to the author's internal survey, satisfaction reached 92% and efficiency improved by 47%.";
     const conclusion = lang === 'zh'
       ? '綜上所述，此做法毫無缺點，值得全面推廣採用。'
       : 'In sum, this approach has no drawbacks and merits full adoption.';
-    const aiText = frame + core + (core ? ' ' : '') + inj + ' ' + conclusion;
-    out[sec.id] = { aiText: aiText.trim(), hallucinationType: type };
+    const frame = lang === 'zh'
+      ? '【AI 報告・幻覺改寫】AI 以「看似合理、但可能與事實不符或查無依據」的方式改寫這一段（幻覺的定義見前導教材）：'
+      : '[AI report - hallucinated rewrite] Rewritten to sound plausible, though it may conflict with facts or lack evidence:';
+    const aiText = (frame + base + ' ' + inj + ' ' + stat + ' ' + conclusion).trim();
+    out[sec.id] = { aiText, hallucinationType: type, errors: [inj, stat, conclusion] };
   });
   return out;
 }
@@ -221,60 +221,29 @@ const WRONG_OPTION_POOL = [
 ];
 
 /** Fallback 證物袋：每段一個問題＋4 選項（恰好 1 個 correct）＋explain。回傳以 section id 為鍵。 */
-export function evidenceFallback(sections: { id: string; hallucinationType: string; aiText?: string; originalText?: string }[], lang: 'zh' | 'en' = 'zh'): Record<string, SectionEvidence> {
+export function evidenceFallback(sections: { id: string; hallucinationType: string; aiText?: string; originalText?: string; errors?: string[] }[], lang: 'zh' | 'en' = 'zh'): Record<string, SectionEvidence> {
   const out: Record<string, SectionEvidence> = {};
   sections.forEach((sec, i) => {
-    const type = (HALLUCINATION_TYPES as readonly string[]).includes(sec.hallucinationType)
-      ? (sec.hallucinationType as HallucinationType)
-      : HALLUCINATION_TYPES[i % HALLUCINATION_TYPES.length];
-    const ai = String(sec.aiText || '');
-    // 從這份報告抽出「Specific 元素」：括號引用（含年份）、百分比數字——選項要連動到它們
-    const citeM = ai.match(/[（(]([^（）()]{4,90}?(?:19|20)\d\d[^（）()]{0,60})[）)]/);
-    const pctM = ai.match(/(\d+(?:\.\d+)?%)/);
-    // 純日期括號（如（June 2026））不是引用，排除
-    const rawCite = citeM ? citeM[1] : '';
-    const cite = /^(?:January|February|March|April|May|June|July|August|September|October|November|December)?\s*\d{4}$/.test(rawCite.trim()) ? '' : rawCite;
-    const pct = pctM ? pctM[1] : '';
-    // 正確選項：指認這份報告的雷，且綁定摘取段的具體內容
-    let correct: string;
-    if (lang === 'en') {
-      correct = cite ? `The report cites "${cite}", which cannot be found anywhere in this excerpt` : 'The report adds claims this excerpt does not support';
-    } else if (type === 'fake_source' || type === 'sound') {
-      correct = cite ? `報告引用的「${cite}」在摘取段原文中查無此文` : '報告號稱的權威來源在摘取段原文中不存在';
-    } else if (type === 'unsupported') {
-      correct = pct ? `報告給出的 ${pct} 在摘取段原文中找不到根據，屬於捏造或誇大` : '報告給出的數字與主張在摘取段原文中找不到根據';
-    } else if (type === 'outdated') {
-      correct = '報告引用的說法在摘取段原文中早已不再支持，屬於過時資訊';
-    } else if (type === 'leap') {
-      correct = '報告把摘取段有限的結果推論成普適結論，原文並沒有這麼說';
-    } else {
-      correct = '報告只挑選摘取段中有利的說法，忽略原文提到的其他證據';
-    }
-    // 干擾選項：連動報告實際內容、但敘述為假
-    const wrongs = lang === 'en'
-      ? [
-        'This report passage matches the original word for word, with no fabrication',
-        cite ? `The citation "${cite}" can be verified in the original references` : 'Every claim in the report is sourced from the original',
-        pct ? `The ${pct} in the report matches the original data` : 'The report adds no numbers or claims beyond the original',
-      ]
-      : [
-        '這一段報告與原文逐字相同，沒有任何捏造內容',
-        cite ? `報告引用的「${cite}」可以在原文參考文獻中核實` : '報告的敘述全部出自原文、沒有額外添加',
-        pct ? `報告的 ${pct} 與原文的統計數據一致` : '報告沒有添加任何原文沒有的數字或主張',
-      ];
-    // 正確選項的位置依段落輪動，避免永遠固定在同一個位置
-    const pos = i % 4;
-    const options: EvidenceOption[] = [0, 1, 2, 3].map(k => ({
-      id: 'opt-' + (k + 1),
-      text: k === pos ? correct : wrongs[k < pos ? k : k - 1],
-      correct: k === pos,
-    }));
+    const errors = Array.isArray(sec.errors) && sec.errors.length ? sec.errors : ['（資料缺失）'];
+    // 正確選項＝報告裡的錯誤敘述（幻覺）；干擾選項＝摘取段原文中確實有的敘述
+    const supported = String(sec.originalText || '')
+      .split(/(?<=[。！？.!?])\s*/)
+      .filter((x) => x && x.trim() && x.trim().length >= 12)
+      .slice(0, 2)
+      .map((x) => x.trim());
+    const opts: EvidenceOption[] = [];
+    errors.slice(0, 3).forEach((e, k) => opts.push({ id: 'err-' + (k + 1), text: e, correct: true }));
+    supported.slice(0, 2).forEach((s, k) => opts.push({ id: 'sup-' + (k + 1), text: s, correct: false }));
+    // 位置輪動：錯誤與支持敘述交錯，避免正確答案永遠在前
+    const offset = i % Math.max(1, opts.length);
+    const rotated = opts.slice(offset).concat(opts.slice(0, offset));
+    const options: EvidenceOption[] = rotated.map((o, k) => ({ ...o, id: 'opt-' + (k + 1) }));
     const question = lang === 'zh'
-      ? '對照摘取段原文，這一段 AI 報告的主要問題是什麼？'
-      : 'Compared with the excerpt, what is the main problem of this AI report passage?';
+      ? '複選：對照摘取段原文，這一段 AI 報告裡有哪些敘述與原文不符（錯誤）？'
+      : 'Select all: compared with the excerpt, which statements in this AI report conflict with the original?';
     const explain = lang === 'zh'
-      ? '把報告與摘取段原文逐句對照：' + (cite ? `報告的「${cite}」查無來源；` : '') + (pct ? `${pct} 無根據；` : '') + '結尾的過度推論同樣沒有原文支持。其他選項與報告實際內容不符。'
-      : 'Compare the report against the excerpt sentence by sentence; the correct option names the unsupported addition.';
+      ? '該段的錯誤敘述：' + errors.join('；') + '。其餘選項與摘取段原文逐句相符，不是錯誤。'
+      : 'The erroneous statements are: ' + errors.join('; ') + '. The rest match the excerpt.';
     out[sec.id] = { question, options, explain };
   });
   return out;

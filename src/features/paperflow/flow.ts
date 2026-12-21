@@ -47,10 +47,12 @@ export interface PaperFlowData {
   sections: PaperSection[];
 }
 
-/** 玩家對某一段的採證結果 */
+/** 玩家對某一段的採證結果（複選）：chosenIds＝勾選的選項；missed＝漏選的錯誤敘述；extra＝誤選的非錯誤敘述；correct＝全對 */
 export interface CheckResult {
   sectionId: string;
-  chosenId: string;
+  chosenIds: string[];
+  missed: string[];
+  extra: string[];
   correct: boolean;
 }
 
@@ -87,21 +89,43 @@ export const FLOW_SUBHINTS: Partial<Record<FlowStep, string>> = {
 
 // ---------- 計分 ----------
 
-/** 錯 N 段 → 等級：0-2 錯 A、3-4 錯 B、5-7 錯 C、8+ 錯 D。 */
-export function gradeOf(wrongCount: number): Grade {
-  const w = Math.max(0, Math.floor(Number(wrongCount) || 0));
-  if (w <= 2) return 'A';
-  if (w <= 4) return 'B';
-  if (w <= 7) return 'C';
+/**
+ * 等級依「答錯率」（0–1）：A 錯 0–25%、B 26–50%、C 51–75%、D 76–100%。
+ * 章节數與題數不同不影響分級——只看錯誤佔比。
+ */
+export function gradeOf(wrongRate: number): Grade {
+  const r = Number.isFinite(wrongRate) ? Math.min(1, Math.max(0, wrongRate)) : 1;
+  if (r <= 0.25) return 'A';
+  if (r <= 0.5) return 'B';
+  if (r <= 0.75) return 'C';
   return 'D';
+}
+
+/** 答錯率＝（漏選＋誤選）／（錯誤總數＋勾選總數）；分母為 0 時回 0。 */
+export function wrongRateOf(results: CheckResult[], sections: PaperSection[]): number {
+  const byId = new Map(sections.map((s) => [s.id, s]));
+  let missed = 0;
+  let extra = 0;
+  let errors = 0;
+  let chosen = 0;
+  for (const r of results) {
+    const sec = byId.get(r.sectionId);
+    if (!sec) continue;
+    missed += r.missed.length;
+    extra += r.extra.length;
+    errors += sec.evidence.options.filter((o) => o.correct).length;
+    chosen += r.chosenIds.length;
+  }
+  const denom = errors + chosen;
+  return denom <= 0 ? 0 : (missed + extra) / denom;
 }
 
 /** 等級的中文說明（結果視窗用）。 */
 export const GRADE_LABELS: Record<Grade, string> = {
-  A: '頂尖調查員——幾乎沒被 AI 牽著走。',
-  B: '稱職調查員——避開了大部分陷阱，還有兩處可以再琢磨。',
-  C: '菜鳥上路——AI 的幻覺至少騙過你一半。',
-  D: '小心起義——你幾乎照單全收 AI 說的話。',
+  A: '頂尖調查員——答錯率 0–25%，幾乎看穿所有幻覺。',
+  B: '稱職調查員——答錯率 26–50%，掌握大部分陷阱，漏了幾個。',
+  C: '菜鳥上路——答錯率 51–75%，過半的幻覺從眼前溜走。',
+  D: '小心起義——答錯率 76–100%，你幾乎照單全收 AI 說的話。',
 };
 
 // ---------- 流程步驟推導 ----------
@@ -127,7 +151,13 @@ export function stepIndex(step: FlowStep): number {
  */
 export function appendCheck(results: CheckResult[], r: CheckResult): CheckResult[] {
   const rest = results.filter((x) => x.sectionId !== r.sectionId);
-  return [...rest, { sectionId: String(r.sectionId), chosenId: String(r.chosenId), correct: !!r.correct }];
+  return [...rest, {
+    sectionId: String(r.sectionId),
+    chosenIds: Array.isArray(r.chosenIds) ? r.chosenIds.map(String) : [],
+    missed: Array.isArray(r.missed) ? r.missed.map(String) : [],
+    extra: Array.isArray(r.extra) ? r.extra.map(String) : [],
+    correct: !!r.correct,
+  }];
 }
 
 /** 所有段落都已有採證結果嗎？（sections 為空時視為已完成） */
@@ -151,16 +181,15 @@ export function countWrong(results: CheckResult[], sections: PaperSection[]): nu
 
 // ---------- 答錯摘要（WrongInterview 的上下文；wrong-summarizer 概念） ----------
 
-/** 單一段落的答錯摘要。 */
+/** 單一段落的答錯摘要（複選制）。 */
 export interface WrongItem {
   sectionId: string;
   index: number;
   title: string;
   hallucinationType: string;
-  chosenId: string;
-  chosenText: string;
-  correctId: string;
-  correctText: string;
+  missedTexts: string[];   // 玩家漏選的錯誤敘述
+  extraTexts: string[];    // 玩家誤選的非錯誤敘述
+  correctTexts: string[];  // 該段的錯誤敘述（正確答案）
   explain: string;
 }
 
@@ -171,17 +200,15 @@ export function buildWrongItems(sections: PaperSection[], results: CheckResult[]
   for (const s of sections) {
     const r = byId.get(s.id);
     if (!r || r.correct) continue;
-    const chosen = s.evidence.options.find((o) => o.id === r.chosenId);
-    const right = s.evidence.options.find((o) => o.correct);
+    const textOf = (id: string) => s.evidence.options.find((o) => o.id === id)?.text || '';
     items.push({
       sectionId: s.id,
       index: s.index,
       title: s.title,
       hallucinationType: s.hallucinationType,
-      chosenId: r.chosenId,
-      chosenText: chosen ? chosen.text : '（未選）',
-      correctId: right ? right.id : '',
-      correctText: right ? right.text : '',
+      missedTexts: r.missed.map(textOf).filter(Boolean),
+      extraTexts: r.extra.map(textOf).filter(Boolean),
+      correctTexts: s.evidence.options.filter((o) => o.correct).map((o) => o.text),
       explain: s.evidence.explain,
     });
   }
@@ -198,21 +225,24 @@ export function buildWrongContext(paperTitle: string, wrongItems: WrongItem[]): 
   if (!wrongItems.length) return `我在核對論文《${title}》時全部判讀正確，沒有要追問的錯誤。`;
   const parts = wrongItems.map(
     (w) =>
-      `第 ${w.index + 1} 段「${w.title}」我選了「${w.chosenText}」，正確答案是「${w.correctText}」（${w.explain}）`,
+      `第 ${w.index + 1} 段「${w.title}」我漏選了${w.missedTexts.join('、') || '沒有'}、誤選了${w.extraTexts.join('、') || '沒有'}；該段的錯誤是「${w.correctTexts.join('、')}」（${w.explain}）`,
   );
   return `我在核對論文《${title}》時判讀錯了 ${wrongItems.length} 段：${parts.join('；')}。請就這些錯誤逐一提問。`;
 }
 
-/** 圓桌追問的每一輪：一個答錯段對應一輪（角色輪流問玩家）。 */
+/** 圓桌追問的每一輪：一個答錯段對應一輪（角色輪流問玩家；複選制）。 */
 export interface InterviewTurn {
   sectionId: string;
   index: number;
   title: string;
-  /** 角色的追問文案（含玩家選錯的選項與正確答案提示）。 */
+  /** 角色的追問文案（含玩家漏選／誤選提示）。 */
   question: string;
-  /** 玩家可選的選項（直接沿用該段證物袋的 4 個選項）。 */
+  /** 玩家可選的選項（沿用該段證物袋選項，複選）。 */
   options: EvidenceOption[];
-  correctId: string;
+  correctIds: string[];
+  missedTexts: string[];
+  extraTexts: string[];
+  hallucinationType: string;
   explain: string;
 }
 
@@ -224,17 +254,22 @@ export function buildInterviewTurns(sections: PaperSection[], results: CheckResu
       sectionId: w.sectionId,
       index: w.index,
       title: w.title,
-      question: `第 ${w.index + 1} 段「${w.title}」你選了「${w.chosenText}」。這一段 AI 的寫法是「${w.hallucinationType}」——你現在覺得正確的判斷是什麼？`,
+      question: `第 ${w.index + 1} 段「${w.title}」：你漏選了${w.missedTexts.join('、') || '沒有'}、誤選了${w.extraTexts.join('、') || '沒有'}。請再看著原文與 AI 報告，勾出報告裡所有與原文不符的敘述。`,
       options: s.evidence.options,
-      correctId: w.correctId,
+      correctIds: s.evidence.options.filter((o) => o.correct).map((o) => o.id),
+      missedTexts: w.missedTexts,
+      extraTexts: w.extraTexts,
+      hallucinationType: w.hallucinationType,
       explain: w.explain,
     };
   });
 }
 
-/** 追問輪的回答判定：選對 correctId 即過關。 */
-export function evaluateRetry(chosenId: string, correctId: string): boolean {
-  return String(chosenId) === String(correctId);
+/** 追問輪的回答判定（複選）：勾選集合與正確集合完全相同才過關。 */
+export function evaluateRetry(chosenIds: string[], correctIds: string[]): boolean {
+  const a = [...chosenIds].map(String).sort();
+  const b = [...correctIds].map(String).sort();
+  return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
 // ---------- 端點呼叫（fetchFn 可注入，測試用 stub） ----------

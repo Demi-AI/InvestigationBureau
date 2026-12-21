@@ -376,3 +376,20 @@
   cursor: pointer;
 }
 .ibpf-mode-close:hover { background: #143845; }
+
+/* ---- 圓桌追問：原文與 AI 報告並排＋解答（2026-12-22）---- */
+.ibpf-interview-docs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.ibpf-interview-doc{border:1px solid rgba(120,150,180,.35);border-radius:8px;padding:8px 10px;background:rgba(10,16,24,.6);max-height:180px;overflow:auto}
+.ibpf-interview-doc-ai{border-color:rgba(216,180,106,.45);background:rgba(30,22,10,.5)}
+.ibpf-doc-tag{display:block;color:#d8b46a;font-weight:700;margin-bottom:4px}
+.ibpf-interview-doc p{margin:0;font-size:12px;line-height:1.7;white-space:pre-wrap}
+.ibpf-interview-answer{color:#9fd8a8;font-size:12px;line-height:1.7}
+.ibpf-bag-multi-hint{color:#d8b46a;font-size:12px;margin:4px 0 8px}
+
+/* ---- 採證結果報告：逐段明細（2026-12-22）---- */
+.ibpf-report-list{margin:10px 0;display:flex;flex-direction:column;gap:8px;max-height:300px;overflow:auto}
+.ibpf-report-row{border:1px solid rgba(120,150,180,.3);border-radius:8px;padding:8px 10px;background:rgba(10,16,24,.55)}
+.ibpf-report-row-ok{border-color:rgba(120,220,150,.4)}
+.ibpf-report-row-bad{border-color:rgba(240,120,120,.4)}
+.ibpf-report-row-head{display:flex;gap:8px;align-items:center;font-weight:700;font-size:13px}
+.ibpf-report-detail{margin:6px 0 0;font-size:12px;line-height:1.7;color:#cfd8e3}

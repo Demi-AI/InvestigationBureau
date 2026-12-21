@@ -7,5 +7,6 @@ import App from './view/App.tsx';
 import './styles/global.css';
 import './scene/scene3d.css';
 import './features/history/history.css';
+import './features/prequel/prequel.css';
 
 createRoot(document.getElementById('root')!).render(<App />);

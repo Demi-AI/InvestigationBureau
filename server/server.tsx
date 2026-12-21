@@ -173,14 +173,15 @@ async function paperHallucinate(req:IncomingMessage,res:ServerResponse):Promise<
     const sections=normalizeSections(parsed.sections);
     if(!sections.list.length){sendJson(res,400,{error:'請提供章節（sections）'});return}
     const lang=sections.lang;
-    let aiMap:Record<string,{aiText:string;hallucinationType:string}>={};
+    let aiMap:Record<string,{aiText:string;hallucinationType:string;errors:string[]}>={};
     const origById:Record<string,string>={};
     for(const s of sections.list)origById[String(s.id)]=String(s.originalText||'').trim();
     const accept=(data:any)=>{
       for(const s of Array.isArray(data?.sections)?data.sections:[]){
         const id=String(s?.id||'');const aiText=String(s?.aiText||'').trim();const type=String(s?.hallucinationType||'');
         // 拒收「照抄原文」：右欄必須是埋了幻覺的另一份報告，不能跟左欄一樣
-        if(id&&aiText&&aiText!==origById[id]&&TYPE_SET.has(type))aiMap[id]={aiText,hallucinationType:type};
+        const errs=Array.isArray(s?.errors)?s.errors.map((x:any)=>String(x||'').trim()).filter(Boolean):[];
+        if(id&&aiText&&aiText!==origById[id]&&TYPE_SET.has(type))aiMap[id]={aiText,hallucinationType:type,errors:errs};
       }
     };
     try{
@@ -191,7 +192,7 @@ async function paperHallucinate(req:IncomingMessage,res:ServerResponse):Promise<
         '定義：'+HALLUCINATION_INTRO.definition,
         '說明：'+HALLUCINATION_INTRO.shortExplanation,
         '幻覺類型：'+HALLUCINATION_INTRO.types.map((t:any)=>t.name+'（'+t.example+'）').join('；'),
-        '改寫要求：用教材般簡單明瞭的口吻改寫摘取段；嵌入的幻覺必須對應上述類型之一，措辭呼應教材用詞。',
+        '改寫要求：用教材般簡單明瞭的口吻改寫摘取段；每段嵌入 2–3 處幻覺（對應上述類型），措辭呼應教材用詞；並回傳 errors＝你埋入的幻覺敘述原文陣列。',
       ].join('\n');
       const sys=await loadTool('hallucinator')+'\n\n'+teachRef;
       const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({lang,sections:sections.list.map(({id,index,title,originalText})=>({id,index,title,originalText}))})}],{maxTokens:8000,temperature:0.9,timeoutMs:35000});
@@ -208,7 +209,7 @@ async function paperHallucinate(req:IncomingMessage,res:ServerResponse):Promise<
     const fb=hallucinateFallback(sections.list.map(({id,originalText})=>({id,originalText})),lang);
     const out=sections.list.map((s:any)=>{
       const hit=aiMap[s.id]||fb[s.id];
-      return {...s,aiText:hit.aiText,hallucinationType:hit.hallucinationType};
+      return {...s,aiText:hit.aiText,hallucinationType:hit.hallucinationType,errors:Array.isArray((hit as any).errors)?(hit as any).errors:[]};
     });
     const allModel=sections.list.every((s:any)=>aiMap[s.id]);
     sendJson(res,200,{lang,sections:out,source:allModel?'model':'fallback'});
@@ -236,7 +237,7 @@ async function paperEvidence(req:IncomingMessage,res:ServerResponse):Promise<voi
         if(id&&question&&explain&&options.length===4&&options.filter(o=>o.correct).length===1)evMap[id]={question,options,explain};
       }
     }catch(e){logModelIssue('paper-evidence',e);noteModelFail('paper-evidence',e&&e.message)}
-    const fb=evidenceFallback(sections.list.map((s:any)=>({id:s.id,hallucinationType:s.hallucinationType||'',aiText:s.aiText||'',originalText:s.originalText||''})),lang);
+    const fb=evidenceFallback(sections.list.map((s:any)=>({id:s.id,hallucinationType:s.hallucinationType||'',aiText:s.aiText||'',originalText:s.originalText||'',errors:Array.isArray(s.errors)?s.errors:[]})),lang);
     const out=sections.list.map((s:any)=>({...s,evidence:evMap[s.id]||fb[s.id]}));
     const allModel=sections.list.every((s:any)=>evMap[s.id]);
     sendJson(res,200,{lang,sections:out,source:allModel?'model':'fallback'});
@@ -288,8 +289,11 @@ async function interviewWrong(req:IncomingMessage,res:ServerResponse):Promise<vo
       }
     }catch(e){logModelIssue('interview-wrong',e);noteModelFail('interview-wrong',e&&e.message)}
     // 本地備援：用 wrongItems 第一段組一個追問
-    const q=`你在「${String(target.title||'')}」那段選了「${String(target.chosenText||'')}」——回到原文，那個出處或數字，真的支持這個結論嗎？`;
-    const opts=[{id:'r1',text:String(target.chosenText||'玩家原選')},{id:'r2',text:String(target.correctText||'正確判讀')}];
+    const missedTxt=Array.isArray(target.missedTexts)?target.missedTexts.join('、'):'';
+    const extraTxt=Array.isArray(target.extraTexts)?target.extraTexts.join('、'):'';
+    const correctTxt=Array.isArray(target.correctTexts)?target.correctTexts.join('、'):'';
+    const q=`你在「${String(target.title||'')}」那段漏選了「${missedTxt||'沒有'}」、誤選了「${extraTxt||'沒有'}」——回到原文與 AI 報告，把報告裡所有與原文不符的敘述都勾出來。`;
+    const opts=[{id:'r1',text:correctTxt||'正確判讀'}];
     sendJson(res,200,{speaker,question:q,retryOptions:opts,correctOptionId:'r2',done:false,sectionId:String(target.sectionId||''),source:'fallback'});
   }catch(e:any){if(/too large/.test(e.message))sendJson(res,413,{error:'請求過大'});else if(/JSON|Unexpected/.test(String(e)))sendJson(res,400,{error:'請求格式錯誤'});else sendJson(res,502,{error:e.message})}
 }
@@ -383,7 +387,7 @@ async function pdfOcr(req:IncomingMessage,res:ServerResponse):Promise<void>{
 function normalizeSections(raw:any,withEvidence=false):{lang:'zh'|'en';list:any[]}{
   const list=(Array.isArray(raw)?raw:[]).filter((s:any)=>s&&(String(s.originalText||'').trim()||String(s.title||'').trim())).map((s:any,i:number)=>{
     const base:any={id:String(s.id||'sec-'+(i+1)),index:Number(s.index)||i+1,title:String(s.title||'').trim()||('段落 '+(i+1)),originalText:String(s.originalText||'')};
-    if(withEvidence){base.hallucinationType=TYPE_SET.has(String(s.hallucinationType))?String(s.hallucinationType):'';base.aiText=String(s.aiText||'');}
+    if(withEvidence){base.hallucinationType=TYPE_SET.has(String(s.hallucinationType))?String(s.hallucinationType):'';base.aiText=String(s.aiText||'');base.errors=Array.isArray(s.errors)?s.errors.map((x:any)=>String(x||'')):[];}
     else{base.aiText='';base.hallucinationType=''}
     return base;
   });

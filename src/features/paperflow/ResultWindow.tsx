@@ -1,10 +1,10 @@
-// ResultWindow.tsx — 圖書館電腦視窗：檔案管理員在旁，顯示全部採證結果。
-// 每一段列出：勾錯什麼（玩家選的）、正確答案、解釋；最後以 gradeOf 給總分等級 A／B／C／D。
+// ResultWindow.tsx — 圖書館電腦視窗：檔案管理員在旁，顯示「詳細」採證結果報告。
+// 總覽：等級＋答錯率＋漏選／誤選統計；逐段明細：漏選的錯誤、誤選的敘述、
+// 該段所有錯誤（正確答案）、解説。等级依答錯率（A 0–25%、B 26–50%、C 51–75%、D 76–100%）。
 
 import {
-  buildWrongItems,
-  countWrong,
   gradeOf,
+  wrongRateOf,
   GRADE_LABELS,
 } from './flow.ts';
 import type { CheckResult, PaperSection } from './flow.ts';
@@ -16,12 +16,23 @@ interface Props {
   onClose: () => void;
 }
 
-/** 圖書館電腦結果視窗。 */
+/** 圖書館電腦結果視窗（詳細版）。 */
 export default function ResultWindow({ sections, results, onClose }: Props) {
-  const wrong = countWrong(results, sections);
-  const grade = gradeOf(wrong);
-  const wrongItems = buildWrongItems(sections, results);
+  const rate = wrongRateOf(results, sections);
+  const grade = gradeOf(rate);
   const byId = new Map(results.map((r) => [r.sectionId, r]));
+  // 總計：漏選／誤選／錯誤總數／勾選總數
+  let missedTotal = 0;
+  let extraTotal = 0;
+  let errorsTotal = 0;
+  let chosenTotal = 0;
+  for (const r of results) {
+    missedTotal += r.missed.length;
+    extraTotal += r.extra.length;
+    chosenTotal += r.chosenIds.length;
+  }
+  for (const s of sections) errorsTotal += s.evidence.options.filter((o) => o.correct).length;
+  const textOf = (s: PaperSection, id: string) => s.evidence.options.find((o) => o.id === id)?.text || '';
 
   return (
     <div className="ibpf-overlay">
@@ -46,44 +57,41 @@ export default function ResultWindow({ sections, results, onClose }: Props) {
           <div className="ibpf-grade-row">
             <span className={`ibpf-grade ibpf-grade-${grade}`}>{grade}</span>
             <div>
-              <p className="ibpf-grade-stat">答錯 {wrong} ／ {sections.length} 段</p>
+              <p className="ibpf-grade-stat">答錯率 {(rate * 100).toFixed(1)}%（漏選 {missedTotal} ／ 誤選 {extraTotal} ／ 錯誤總數 {errorsTotal} ／ 勾選總數 {chosenTotal}）</p>
               <p className="ibpf-grade-note">{GRADE_LABELS[grade]}</p>
             </div>
           </div>
 
-          <ol className="ibpf-result-list">
+          <ol className="ibpf-report-list">
             {sections.map((s) => {
               const r = byId.get(s.id);
-              const chosen = s.evidence.options.find((o) => o.id === r?.chosenId);
-              const right = s.evidence.options.find((o) => o.correct);
               const ok = !!r && r.correct;
+              const missedTexts = r ? r.missed.map((id) => textOf(s, id)) : [];
+              const extraTexts = r ? r.extra.map((id) => textOf(s, id)) : [];
+              const correctTexts = s.evidence.options.filter((o) => o.correct).map((o) => o.text);
               return (
-                <li key={s.id} className={`ibpf-result-item ${ok ? 'ibpf-result-ok' : 'ibpf-result-bad'}`}>
-                  <div className="ibpf-result-head">
+                <li key={s.id} className={`ibpf-report-row ${ok ? 'ibpf-report-row-ok' : 'ibpf-report-row-bad'}`}>
+                  <div className="ibpf-report-row-head">
+                    <span>{ok ? '✓' : '✗'}</span>
                     <strong>第 {s.index + 1} 段 「{s.title}」</strong>
                     <span className="ibpf-hallu-badge">{s.hallucinationType}</span>
-                    <span className="ibpf-result-mark">{ok ? '✓' : '✗'}</span>
                   </div>
-                  {ok ? (
-                    <p>判讀正確：{right ? right.text : ''}</p>
-                  ) : (
-                    <>
-                      <p className="ibpf-result-chosen">你勾了：{chosen ? chosen.text : '（未作答）'}</p>
-                      <p className="ibpf-result-correct">正確答案：{right ? right.text : '（資料缺失）'}</p>
-                    </>
+                  {!ok && missedTexts.length > 0 && (
+                    <p className="ibpf-report-detail">漏選的錯誤：{missedTexts.join('；')}</p>
                   )}
-                  <p className="ibpf-result-explain">{s.evidence.explain}</p>
+                  {!ok && extraTexts.length > 0 && (
+                    <p className="ibpf-report-detail">誤選的敘述：{extraTexts.join('；')}</p>
+                  )}
+                  <p className="ibpf-report-detail">該段錯誤（正確答案）：{correctTexts.join('；')}</p>
+                  <p className="ibpf-report-detail">解説：{s.evidence.explain}</p>
                 </li>
               );
             })}
           </ol>
 
-          {wrongItems.length > 0 && (
-            <p className="ibpf-result-lead">
-              這 {wrongItems.length} 段錯得可惜——回調查室的圓桌，他們會親自跟你「聊聊」。
-            </p>
-          )}
-          <button type="button" className="ibpf-primary" onClick={onClose}>返回 →</button>
+          <button type="button" className="ibpf-primary" onClick={onClose}>
+            返回調查室 →
+          </button>
         </section>
       </div>
     </div>

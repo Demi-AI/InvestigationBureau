@@ -96,19 +96,17 @@ await test('事件名與主代理契約一致', () => {
 
 // ---------- gradeOf 計分 ----------
 
-await test('gradeOf：A 錯 0-2、B 錯 3-4、C 錯 5-7、D 錯 8+', () => {
+await test('gradeOf：答錯率 0-25% A、26-50% B、51-75% C、76-100% D', () => {
   assert.equal(gradeOf(0), 'A');
-  assert.equal(gradeOf(1), 'A');
-  assert.equal(gradeOf(2), 'A');
-  assert.equal(gradeOf(3), 'B');
-  assert.equal(gradeOf(4), 'B');
-  assert.equal(gradeOf(5), 'C');
-  assert.equal(gradeOf(7), 'C');
-  assert.equal(gradeOf(8), 'D');
-  assert.equal(gradeOf(20), 'D');
-  // 非法輸入一律歸 0 錯 → A
+  assert.equal(gradeOf(0.25), 'A');
+  assert.equal(gradeOf(0.26), 'B');
+  assert.equal(gradeOf(0.5), 'B');
+  assert.equal(gradeOf(0.51), 'C');
+  assert.equal(gradeOf(0.75), 'C');
+  assert.equal(gradeOf(0.76), 'D');
+  assert.equal(gradeOf(1), 'D');
   assert.equal(gradeOf(-3), 'A');
-  assert.equal(gradeOf(NaN), 'A');
+  assert.equal(gradeOf(NaN), 'D');
 });
 
 await test('GRADE_LABELS 四個等級都有繁體中文說明', () => {
@@ -134,13 +132,13 @@ await test('nextStep：upload→classroom→blackboard→library→interview→d
 // ---------- CheckResult 累计 ----------
 
 await test('appendCheck：同段重答覆蓋、不同段累计', () => {
-  const r1: CheckResult = { sectionId: 's1', chosenId: 'a', correct: false };
-  const r2: CheckResult = { sectionId: 's2', chosenId: 'b', correct: true };
+  const r1: CheckResult = { sectionId: 's1', chosenIds: ['a'], missed: ['b'], extra: ['a'], correct: false };
+  const r2: CheckResult = { sectionId: 's2', chosenIds: ['b'], missed: [], extra: [], correct: true };
   let acc = appendCheck([], r1);
   acc = appendCheck(acc, r2);
   assert.equal(acc.length, 2);
   // 重答 s1：覆盖而不是累加
-  const r1b: CheckResult = { sectionId: 's1', chosenId: 'b', correct: true };
+  const r1b: CheckResult = { sectionId: 's1', chosenIds: ['b'], missed: [], extra: [], correct: true };
   acc = appendCheck(acc, r1b);
   assert.equal(acc.length, 2);
   assert.deepEqual(acc.find((x) => x.sectionId === 's1'), r1b);
@@ -148,46 +146,46 @@ await test('appendCheck：同段重答覆蓋、不同段累计', () => {
 
 await test('allChecked／checkedCount／countWrong 正确统计', () => {
   const results: CheckResult[] = [
-    { sectionId: 's1', chosenId: 'b', correct: true },
-    { sectionId: 's2', chosenId: 'a', correct: false },
+    { sectionId: 's1', chosenIds: ['b'], missed: [], extra: [], correct: true },
+    { sectionId: 's2', chosenIds: ['a'], missed: ['b'], extra: ['a'], correct: false },
   ];
   assert.equal(checkedCount(results, SECTIONS), 2);
   assert.equal(allChecked(results, SECTIONS), false);
-  const full = [...results, { sectionId: 's3', chosenId: 'd', correct: false }];
+  const full = [...results, { sectionId: 's3', chosenIds: ['d'], missed: ['b'], extra: ['d'], correct: false }];
   assert.equal(allChecked(full, SECTIONS), true);
   assert.equal(countWrong(full, SECTIONS), 2);
   // 空論文視為已完成
   assert.equal(allChecked([], []), true);
   // 不在 sections 內的結果不計數
-  assert.equal(countWrong([...full, { sectionId: 'zz', chosenId: 'a', correct: false }], SECTIONS), 2);
+  assert.equal(countWrong([...full, { sectionId: 'zz', chosenIds: ['a'], missed: [], extra: [], correct: false }], SECTIONS), 2);
 });
 
 // ---------- 答錯摘要（wrong-summarizer 概念） ----------
 
 await test('buildWrongItems：只列出答錯段，含選錯選項與正確答案', () => {
   const results: CheckResult[] = [
-    { sectionId: 's1', chosenId: 'b', correct: true },
-    { sectionId: 's2', chosenId: 'a', correct: false },
-    { sectionId: 's3', chosenId: 'c', correct: false },
+    { sectionId: 's1', chosenIds: ['b'], missed: [], extra: [], correct: true },
+    { sectionId: 's2', chosenIds: ['a'], missed: ['b'], extra: ['a'], correct: false },
+    { sectionId: 's3', chosenIds: ['c'], missed: ['b'], extra: ['c'], correct: false },
   ];
   const items = buildWrongItems(SECTIONS, results);
   assert.equal(items.length, 2);
   assert.equal(items[0].sectionId, 's2');
   assert.equal(items[0].index, 1);
-  assert.equal(items[0].chosenText, '沒有問題');
-  assert.equal(items[0].correctId, 'b');
-  assert.equal(items[0].correctText, '樣本數與原文不符');
+  assert.deepEqual(items[0].extraTexts, ['沒有問題']);
+  assert.deepEqual(items[0].missedTexts, ['樣本數與原文不符']);
+  assert.deepEqual(items[0].correctTexts, ['樣本數與原文不符']);
   assert.ok(items[0].explain.includes('12 人'));
   // 全對時為空
-  const ok = SECTIONS.map((s) => ({ sectionId: s.id, chosenId: 'b', correct: true }));
+  const ok = SECTIONS.map((s) => ({ sectionId: s.id, chosenIds: ['b'], missed: [], extra: [], correct: true }));
   assert.equal(buildWrongItems(SECTIONS, ok).length, 0);
 });
 
 await test('buildWrongContext：包含論文名、錯幾段、選錯什麼與正確答案，且為繁體', () => {
   const results: CheckResult[] = [
-    { sectionId: 's1', chosenId: 'a', correct: false },
-    { sectionId: 's2', chosenId: 'b', correct: true },
-    { sectionId: 's3', chosenId: 'c', correct: false },
+    { sectionId: 's1', chosenIds: ['a'], missed: ['b'], extra: ['a'], correct: false },
+    { sectionId: 's2', chosenIds: ['b'], missed: [], extra: [], correct: true },
+    { sectionId: 's3', chosenIds: ['c'], missed: ['b'], extra: ['c'], correct: false },
   ];
   const items = buildWrongItems(SECTIONS, results);
   const ctx = buildWrongContext('測試論文', items);
@@ -203,18 +201,20 @@ await test('buildWrongContext：包含論文名、錯幾段、選錯什麼與正
 
 await test('buildInterviewTurns：每個答錯段一輪，選項與正確 id 齊全', () => {
   const results: CheckResult[] = [
-    { sectionId: 's1', chosenId: 'a', correct: false },
-    { sectionId: 's2', chosenId: 'b', correct: true },
-    { sectionId: 's3', chosenId: 'd', correct: false },
+    { sectionId: 's1', chosenIds: ['a'], missed: ['b'], extra: ['a'], correct: false },
+    { sectionId: 's2', chosenIds: ['b'], missed: [], extra: [], correct: true },
+    { sectionId: 's3', chosenIds: ['d'], missed: ['b'], extra: ['d'], correct: false },
   ];
   const turns = buildInterviewTurns(SECTIONS, results);
   assert.equal(turns.length, 2);
   assert.deepEqual(turns.map((t) => t.sectionId), ['s1', 's3']);
   assert.equal(turns[0].options.length, 4);
-  assert.equal(turns[0].correctId, 'b');
+  assert.deepEqual(turns[0].correctIds, ['b']);
   assert.ok(turns[0].question.includes('第 1 段'));
-  assert.equal(evaluateRetry('b', 'b'), true);
-  assert.equal(evaluateRetry('a', 'b'), false);
+  assert.equal(evaluateRetry(['b'], ['b']), true);
+  assert.equal(evaluateRetry(['a'], ['b']), false);
+  assert.equal(evaluateRetry(['b', 'c'], ['b', 'c']), true);
+  assert.equal(evaluateRetry(['b'], ['b', 'c']), false);
 });
 
 // ---------- 上傳管線（stub fetch） ----------
@@ -319,7 +319,7 @@ await test('extractPdfTextDeep：壓縮 PDF（FlateDecode）的字面／十六�
   assert.ok(t4.includes('Uncompressed stream text'), '未壓縮串流應抽出：' + t4);
 });
 
-await test('extractPdfTextDeep：纯图片 PDF（无文字层）回空字串', async () => {
+await test('extractPdfTextDeep：純圖片 PDF（無文字層）回空字串', async () => {
   const pdf = buildPdf('q 100 0 0 100 0 0 cm /Im0 Do Q', true);
   const t = await extractPdfTextDeep(pdf);
   assert.equal(t, '');

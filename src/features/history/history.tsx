@@ -59,7 +59,7 @@ export interface SessionStore {
   setItem(key: string, value: string): void;
 }
 
-/** 取得浏览器 localStorage；Node 測試環境回傳 null。 */
+/** 取得瀏覽器 localStorage；Node 測試環境回傳 null。 */
 function defaultStore(): SessionStore | null {
   try {
     if (typeof localStorage !== 'undefined') return localStorage;
@@ -166,6 +166,19 @@ export function saveSessions(list: HistorySession[], store: SessionStore | null 
  * 新增一則歷史紀錄（供主流程於結案時呼叫）。
  * 回傳存入後的完整紀錄（含自動補齊的 id／grade／finishedAt）。
  */
+/** 移除一筆歷史紀錄。 */
+export function removeSession(id: string, store: SessionStore | null = defaultStore()): HistorySession[] {
+  const list = loadSessions(store).filter((s) => s.id !== id);
+  saveSessions(list, store);
+  return list;
+}
+
+/** 清空所有歷史紀錄。 */
+export function clearSessions(store: SessionStore | null = defaultStore()): HistorySession[] {
+  saveSessions([], store);
+  return [];
+}
+
 export function recordSession(session: any, store: SessionStore | null = defaultStore()): HistorySession {
   const entry = normalizeSession(session);
   const list = loadSessions(store);
@@ -174,12 +187,11 @@ export function recordSession(session: any, store: SessionStore | null = default
   return entry;
 }
 
-/** 彙總統計：筆數、最高等級、各等級次數、平均分數。 */
+/** 彙總統計：筆數、最高等級、各等級次數、總分（不計算平均）。 */
 export function summarize(sessions: HistorySession[]): {
   count: number;
   best: HistoryGrade | null;
   grades: Record<HistoryGrade, number>;
-  avgScore: number;
   totalPoints: number;
 } {
   const grades: Record<HistoryGrade, number> = { A: 0, B: 0, C: 0, D: 0 };
@@ -194,7 +206,6 @@ export function summarize(sessions: HistorySession[]): {
     count: sessions.length,
     best,
     grades,
-    avgScore: sessions.length ? Math.round((totalPoints / sessions.length) * 10) / 10 : 0,
     totalPoints,
   };
 }

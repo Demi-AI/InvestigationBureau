@@ -132,7 +132,7 @@ await test('saveSessions：直接寫回並套上限', () => {
 
 // ---------- 彙總統計 ----------
 
-await test('summarize：筆數、最佳等級、各等級次數、平均分數', () => {
+await test('summarize：筆數、最佳等級、各等級次數、總分（不計平均）', () => {
   const store = memStore();
   recordSession({ title: 'a', score: 3, total: 3 }, store); // A
   recordSession({ title: 'b', score: 2, total: 3 }, store); // B
@@ -143,12 +143,10 @@ await test('summarize：筆數、最佳等級、各等級次數、平均分數',
   assert.equal(sum.grades.A, 1);
   assert.equal(sum.grades.B, 2);
   assert.equal(sum.totalPoints, 7);
-  assert.equal(sum.avgScore, 2.3); // 7/3 四捨五入到一位小數
   // 空清單
   const empty = summarize([]);
   assert.equal(empty.count, 0);
   assert.equal(empty.best, null);
-  assert.equal(empty.avgScore, 0);
 });
 
 // ---------- 明細組裝 ----------
