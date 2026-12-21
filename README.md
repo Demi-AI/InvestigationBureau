@@ -13,12 +13,12 @@
 
 ## 二、遊戲流程（核心功能）
 
-1. **前導教材**（`src/features/prequel/`）：鑑識教官讲解「什麼是 AI 幻覺」（定義＋五類型＋案例），分頁推進；看完才能進入遊戲。3D 桌面也有「📖 什麼是 AI 幻覺」按钮可隨時重看（含離開／返回）。
+1. **前導教材**（`src/features/prequel/`）：鑑識教官講解「什麼是 AI 幻覺」（定義＋五類型＋案例），分頁推進；看完才能進入遊戲。3D 桌面也有「📖 什麼是 AI 幻覺」按鈕可隨時重看（含離開／返回）。
 2. **3D 場景／第一人稱**（`src/scene/`）：桌面熱點（電腦＝上傳論文、黑板＝核對、圓桌＝訪談），支援第一人稱漫遊與準星互動。
 3. **上傳論文**（`.txt`／`.md`／`.pdf`）：PDF 三層讀取（見五、PDF 管線）。
 4. **教室黑板雙欄核對**（`src/features/paperflow/`）：左欄＝原文摘取段、右欄＝AI 幻覺報告（同覆蓋、可逐句核對）；**證物袋為複選**——玩家要把報告裡所有錯誤敘述勾出來；漏選或誤選都算錯。
-5. **圖書館結果報告**（`ResultWindow`）：答錯率分級＋逐段明細（漏選／誤選／正確答案／解説）。
-6. **圓桌訪談追問**（`WrongInterview`）：答錯的段落由教官／教師／檔案管理員輪流追問；追問時**附上原文與 AI 報告**讓玩家再核一次；回答後給正確答案＋解説。
+5. **圖書館結果報告**（`ResultWindow`）：答錯率分級＋逐段明細（漏選／誤選／正確答案／解說）。
+6. **圓桌訪談追問**（`WrongInterview`）：答錯的段落由教官／教師／檔案管理員輪流追問；追問時**附上原文與 AI 報告**讓玩家再核一次；回答後給正確答案＋解說。
 7. **歷史紀錄**（`src/features/history/`）：localStorage 持久化；明細可展開／收合；右下角單筆清除＋工具列清空全部；**不計算平均得分**。
 
 ## 三、AI 幻覺報告怎麼產生（LLM 管線）
@@ -32,7 +32,7 @@
 ## 四、評分契約（固定規則，LLM 不碰）
 
 - `CheckResult`：`{ sectionId, chosenIds[], missed[], extra[], correct }`——複選制；漏選或誤選皆不算全對。
-- **答錯率**＝（漏選＋誤選）／（錯誤總數＋勾選總數）；章节數／題數不同不影響分級。
+- **答錯率**＝（漏選＋誤選）／（錯誤總數＋勾選總數）；章節數／題數不同不影響分級。
 - **等級**：A 答錯率 0–25%、B 26–50%、C 51–75%、D 76–100%（A 最高）。
 - 計分與標準答案全部在 `src/data/paper-flow.tsx` 與 `src/features/paperflow/flow.ts`。
 
@@ -94,11 +94,11 @@ npx tsx --test tests/*.test.tsx   # 測試（目錄寫法會 ERR_UNSUPPORTED_DIR
 
 - `.env`：`LLM_ENDPOINT`／`LLM_MODEL`／`LLM_API_KEY`／`PORT`（**不入版控**）。
 - 重啟前：`lsof -ti :4277 | xargs kill`。
-- 改 OCR 源码后需重編：`swiftc server/ocr-pdf.swift -o server/.ocr-pdf-bin`。
+- 改 OCR 源碼後需重編：`swiftc server/ocr-pdf.swift -o server/.ocr-pdf-bin`。
 
 ## 九、慣例與限制
 
-- 全專案 `.ts`／`.tsx`＋`.css`；**產出文字一律繁體中文**（偵測脚本 `/tmp/simplified-scan.mjs`，`server/simp2trad.tsx` 與部分測試的偵測字集為既定例外）。
+- 全專案 `.ts`／`.tsx`＋`.css`；**產出文字一律繁體中文**（偵測腳本 `/tmp/simplified-scan.mjs`，`server/simp2trad.tsx` 與部分測試的偵測字集為既定例外）。
 - 事件契約（window CustomEvent）：`ib:prequel-done`、`ib:scene-change`、`ib:paper-uploaded`、`ib:section-checked`、`ib:flow-grade`、`ib:interview-wrong`、`ib:firstperson`、`ib:show-teach`、`ib:history`。
 - localStorage 鍵：`hbi-prequel-done`、`hbi-history`。
 - 已知限制：`assets/characters/` 無 `archivist.webp`（3D 與結果頁沿用 `instructor.webp`）；圓桌三角色目前為 emoji 頭像；上游 LLM 為推理型模型，生成一段約 17–35 秒（timeout 已設 60s）。
