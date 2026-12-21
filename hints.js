@@ -1,107 +1,74 @@
 // hints.js — 情境式提示系統（幻覺調查局）
 // 純邏輯狀態機（可在 node 測試）＋ 瀏覽器端 UI（DOM 自行建立，不改 index.html）。
 // API：window.IBHints = { setObjective, prompt, feedback, clear, reset }
+//
+// 新動線（委托→主張核對→證據板→結案）：
+//   handoff（委託人交報告）→ collect-evidence（缺證物時到資料室收集原始資料）
+//   → check-claims（打開「報告主張核對」逐項核對）→ done（看結案總結）。
+// 進度信號：'scene:item'（收集證物）、'ib:scene-change'（造訪場景）、
+//   'ib:claim-answered'（主張核對進度）、'ib:board-done'（結案）。
+// 舊事件 'ib:verdict'、'ib:interview' 仍相容（不再主要依賴）。
 
-// ---------- 步驟定義（提示文字：繁體中文、口語、調查員情境感） ----------
+// ---------- 步驟定義（提示文字：一句明確動作＋一句為什麼；繁體中文、口語） ----------
 
 export const STEPS = {
-  'read-report': {
-    objective: '讀取桌上的 AI 採購報告',
+  'handoff': {
+    objective: '接收委託人交來的報告',
     hints: [
-      '桌上的 AI 採購報告就是我們要查的第一份文件，點它看看。',
-      '報告裡有三項主張——先弄清楚它們各別講了什麼，才找得到原始資料。',
-      '別急著下結論，把報告收進證物袋，我們才有比對的基準。',
+      '學務組張組長把 AI 整理的報告交下來了——點桌上的報告，先弄清楚委托的是什麼。',
+      '報告裡列了幾項主張，每一項都要用原始資料核對——先讀懂主張，才知道要找什麼證據。',
+      '委托人的問題只有一個：這份報告哪些能信、哪些不能。答案不在報告裡，在原始資料裡。',
     ],
   },
-  'go-archive': {
-    objective: '前往資料室',
+  'collect-evidence': {
+    objective: '到資料室收集原始資料',
     hints: [
-      '報告引用的白皮書找不到出處——去資料室的出版清單確認一下。',
-      '有些答案不在桌上。離開本部，往資料室的方向走過去。',
-      '走一趟資料室，一手資料比轉述可靠得多。',
+      '核對主張要用一手資料——報告引用的原始紀錄與清單都在資料室，走過去收集。',
+      '缺哪份就去資料室找哪份：試辦紀錄、出版清單，一份一份收進證物袋。',
+      '轉述不能當證據。把主張引用的原始資料親自調出來，核對才有依據。',
     ],
   },
-  'collect-archive': {
-    objective: '收集校內試辦紀錄',
+  'check-claims': {
+    objective: '打開「報告主張核對」逐項核對',
     hints: [
-      '資料室內的校內試辦紀錄是一手資料，把它收進證物袋。',
-      '注意紀錄測量的範圍：只有四週、沒有學期成績，也沒有設對照組。',
-      '這份紀錄能回答「成績真的提升了嗎」——收進證物袋再說。',
+      '證據袋備齊了——打開「報告主張核對」，點報告裡的主張，一句一句核對。',
+      '每項主張四個動作：點主張、選證據、標類型（來源支持／來源不支持／引用無法核實）、寫理由。',
+      '寫理由時問自己：這份資料測量了什麼？主張有沒有超出資料的範圍？',
     ],
   },
-  'collect-catalog': {
-    objective: '收集正式出版資料清單',
+  'done': {
+    objective: '查看結案總結',
     hints: [
-      '報告引用的《校園數位學習白皮書》——資料室的出版清單裡有它嗎？',
-      '清單能確認報告的引用是真是假，收進證物袋吧。',
-      '出處核不上，引用就有問題。去把出版清單查清楚。',
-    ],
-  },
-  'go-school': {
-    objective: '前往教室',
-    hints: [
-      '文件都到齊了——接下來去教室，聽聽現場的人怎麼說。',
-      '換個場景：前往教室，實際用過這套系統的學生與教師就在那裡。',
-      '紙本資料之外，還需要第一手的說法。去教室看看。',
-    ],
-  },
-  'interview-student': {
-    objective: '訪談學生',
-    hints: [
-      '先和學生聊聊實際的使用經驗，別只聽「感覺不錯」這種答案。',
-      '追問細節：用了多久？問卷填了什麼？感受跟實際效果是兩回事。',
-      '問完學生，記得也找教師聊聊，兩邊的說法要互相核對。',
-    ],
-  },
-  'interview-teacher': {
-    objective: '訪談教師',
-    hints: [
-      '教師視角的說法，可以和文件、學生的說法互相印證。',
-      '向教師確認：試辦的範圍、時間，還有沒有我們沒注意到的條件。',
-      '多方交叉比對，才能拆穿「看起來合理」的說法。',
-    ],
-  },
-  'final-verdict': {
-    objective: '返回推理結案',
-    hints: [
-      '三份證物都在手上了——回到推理介面，幫每項主張找到對應的證據。',
-      '配對證據、選出判斷，再把理由寫清楚，就能結案。',
-      '最後一步：逐項核對主張與證據，確認沒有一項是「想當然」。',
-    ],
-  },
-  done: {
-    objective: '結案',
-    hints: [
-      '三項主張都判定完成了。你已經練習核對數字、引用與推論範圍。',
-      '結案報告出爐——每一步的判斷都有證據撐腰，這就是調查員的功夫。',
+      '主張都核對完了——看結案總結，聽聽張組長怎麼說這份報告能不能用。',
+      '總結會告訴你哪些判斷站得住腳——有問題的地方記下來，必要時回頭補證據。',
     ],
   },
 };
 
-const EVIDENCE_IDS = ['report', 'archive', 'catalog'];
+export const EVIDENCE_IDS = ['report', 'archive', 'catalog'];
+export const TOTAL_CLAIMS = 3;
 
 // ---------- 純邏輯引擎 ----------
 
 export function createEngine() {
   const state = {
-    evidence: new Set(),   // 已收集證物：report / archive / catalog
-    visited: new Set(['hub']), // 已造訪場景：hub / archive / school
-    interviews: new Set(), // 已訪談角色：student / teacher
-    verdicts: new Set(),   // 已判定正確的主張索引（0..2）
+    evidence: new Set(),        // 已收集證物：report / archive / catalog
+    visited: new Set(['hub']),  // 已造訪場景：hub / archive / school
+    claims: new Set(),          // 已核對的主張索引（0..2），來自 ib:claim-answered / ib:verdict
+    interviews: new Set(),      // （相容保留）已訪談角色
+    boardDone: false,           // ib:board-done：結案
+    boardTotal: 0,
+    boardMax: 0,
   };
 
-  // 依目前狀態推導步骤（允許亂序收集，但提示永遠指向「下一步」）
+  // 依目前狀態推導步驟（允許亂序收集，但提示永遠指向「下一步」）
   function derive() {
-    const { evidence, visited, interviews, verdicts } = state;
+    const { evidence, claims, boardDone } = state;
     let stepId;
-    if (verdicts.size >= 3) stepId = 'done';
-    else if (!evidence.has('report')) stepId = 'read-report';
-    else if (!evidence.has('archive')) stepId = visited.has('archive') ? 'collect-archive' : 'go-archive';
-    else if (!evidence.has('catalog')) stepId = visited.has('archive') ? 'collect-catalog' : 'go-archive';
-    else if (!visited.has('school')) stepId = 'go-school';
-    else if (!interviews.has('student')) stepId = 'interview-student';
-    else if (!interviews.has('teacher')) stepId = 'interview-teacher';
-    else stepId = 'final-verdict';
+    if (boardDone || claims.size >= TOTAL_CLAIMS) stepId = 'done';
+    else if (!evidence.has('report')) stepId = 'handoff';
+    else if (!evidence.has('archive') || !evidence.has('catalog')) stepId = 'collect-evidence';
+    else stepId = 'check-claims';
     const step = STEPS[stepId];
     return {
       stepId,
@@ -109,7 +76,19 @@ export function createEngine() {
       hints: step.hints.slice(),
       evidenceCount: evidence.size,
       totalEvidence: EVIDENCE_IDS.length,
+      claimsCount: claims.size,
+      totalClaims: TOTAL_CLAIMS,
+      boardDone,
     };
+  }
+
+  // 主張核對進度：同一主張重複回報不計
+  function noteClaim(raw) {
+    const claim = Number(raw);
+    if (!Number.isInteger(claim) || claim < 0 || claim > TOTAL_CLAIMS - 1) return false;
+    if (state.claims.has(claim)) return false;
+    state.claims.add(claim);
+    return true;
   }
 
   // 吃進一個事件，回傳 true 代表狀態有變（UI 需要重新推導提示）
@@ -126,20 +105,27 @@ export function createEngine() {
       state.visited.add(scene);
       return true;
     }
+    if (event === 'ib:claim-answered') {
+      return noteClaim(detail && detail.claim);
+    }
+    // 舊事件相容：'ib:verdict' 仍計入核對進度（不再主要依賴）
+    if (event === 'ib:verdict') {
+      return noteClaim(detail && detail.claim);
+    }
+    // 舊事件相容：'ib:interview' 僅記錄，不影響新動線推導
     if (event === 'ib:interview') {
       const raw = detail && detail.npc ? String(detail.npc) : '';
-      const npc = raw === 'student' ? 'student' : raw === 'teacher' ? 'teacher' : raw;
-      if (npc !== 'student' && npc !== 'teacher') return false;
-      if (state.interviews.has(npc)) return false;
-      state.interviews.add(npc);
+      if (raw !== 'student' && raw !== 'teacher') return false;
+      if (state.interviews.has(raw)) return false;
+      state.interviews.add(raw);
       return true;
     }
-    if (event === 'ib:verdict') {
-      const claim = detail ? Number(detail.claim) : NaN;
-      if (!Number.isInteger(claim) || claim < 0 || claim > 2) return false;
-      if (!detail || !detail.correct) return false; // 只有判定正確才計入進度
-      if (state.verdicts.has(claim)) return false;
-      state.verdicts.add(claim);
+    if (event === 'ib:board-done') {
+      if (state.boardDone) return false;
+      state.boardDone = true;
+      const d = detail || {};
+      state.boardTotal = Number.isFinite(+d.total) ? +d.total : 0;
+      state.boardMax = Number.isFinite(+d.max) ? +d.max : TOTAL_CLAIMS;
       return true;
     }
     return false;
@@ -149,14 +135,17 @@ export function createEngine() {
     state.evidence.clear();
     state.visited.clear();
     state.visited.add('hub');
+    state.claims.clear();
     state.interviews.clear();
-    state.verdicts.clear();
+    state.boardDone = false;
+    state.boardTotal = 0;
+    state.boardMax = 0;
   }
 
   return { state, apply, derive, reset };
 }
 
-//  convenience：餵事件序列，回傳每一步的推導结果（給測試與除錯用）
+//  convenience：餵事件序列，回傳每一步的推導結果（給測試與除錯用）
 export function runSequence(events) {
   const engine = createEngine();
   const trace = [engine.derive()];
@@ -169,8 +158,8 @@ export function runSequence(events) {
 // ---------- 反饋語句庫（絕不直接給答案） ----------
 
 const FEEDBACK_OK = [
-  '判定有據——證據與判斷吻合，這就是一手資料的功夫。',
-  '漂亮，這條主張站得住腳。繼續核對其他項。',
+  '核對有據——證據與判斷吻合，這就是一手資料的功夫。',
+  '漂亮，這一項主張你處理得乾淨。繼續核對其他項。',
   '證據與判斷吻合。保持這種嚴謹，結案離你不遠了。',
 ];
 const FEEDBACK_RETRY = [
@@ -191,6 +180,11 @@ function initUI() {
   link.rel = 'stylesheet';
   link.href = new URL('./hints.css', import.meta.url).href;
   document.head.appendChild(link);
+
+  // 動態載入委託人角色（client.js 自建 UI，不改 index.html／app.js）
+  import('./client.js').catch(() => {
+    /* 委託人模組載入失敗不影響提示系統 */
+  });
 
   const engine = createEngine();
   let manualObjective = null; // setObjective() 的手動覆盖，reset 或 null 時改用推導
@@ -241,7 +235,10 @@ function initUI() {
   function render() {
     const d = engine.derive();
     elObjective.textContent = manualObjective || d.objective;
-    elProgress.textContent = `證物 ${d.evidenceCount} / ${d.totalEvidence}`;
+    elProgress.textContent =
+      d.boardDone
+        ? `已結案｜核對 ${d.claimsCount} / ${d.totalClaims}`
+        : `主張核對 ${d.claimsCount} / ${d.totalClaims}｜證物 ${d.evidenceCount} / ${d.totalEvidence}`;
     const hints = currentHints();
     if (hints.length) {
       hintIndex = hintIndex % hints.length;
@@ -269,7 +266,7 @@ function initUI() {
 
   function showFeedback(ok, msg) {
     const base = ok ? pick(FEEDBACK_OK) : pick(FEEDBACK_RETRY);
-    elFeedback.textContent = (ok ? '◆ 判定有據｜' : '◇ 再核對一次｜') + (msg || base);
+    elFeedback.textContent = (ok ? '◆ 核對有據｜' : '◇ 再核對一次｜') + (msg || base);
     elFeedback.className = 'ibh-feedback ibh-fade ' + (ok ? 'ibh-ok' : 'ibh-retry');
     elFeedback.hidden = false;
     replayFade(elFeedback);
@@ -294,22 +291,35 @@ function initUI() {
     }
   }
   function onInterview(e) {
-    if (engine.apply('ib:interview', e.detail || {})) {
+    engine.apply('ib:interview', e.detail || {}); // 相容保留
+  }
+  function onClaimAnswered(e) {
+    if (engine.apply('ib:claim-answered', e.detail || {})) {
       manualObjective = null;
       render();
+      showFeedback(true, '');
     }
   }
   function onVerdict(e) {
+    // 舊事件相容：計入核對進度並給正面反饋
     if (engine.apply('ib:verdict', e.detail || {})) {
       manualObjective = null;
       render();
       showFeedback(true, '');
     }
   }
+  function onBoardDone(e) {
+    if (engine.apply('ib:board-done', e.detail || {})) {
+      manualObjective = null;
+      render();
+    }
+  }
   window.addEventListener('scene:item', onSceneItem);
   window.addEventListener('ib:scene-change', onSceneChange);
   window.addEventListener('ib:interview', onInterview);
+  window.addEventListener('ib:claim-answered', onClaimAnswered);
   window.addEventListener('ib:verdict', onVerdict);
+  window.addEventListener('ib:board-done', onBoardDone);
 
   // 收合／展開
   function toggleBar() {
@@ -326,9 +336,9 @@ function initUI() {
     }
   });
 
-  // ---------- 公開 API ----------
+  // ---------- 公開 API（維持原有簽名） ----------
   const api = {
-    // 手動設定目前目標（覆盖推導结果，下一次狀態變更時還原）
+    // 手動設定目前目標（覆盖推導結果，下一次狀態變更時還原）
     setObjective(text) {
       manualObjective = text ? String(text) : null;
       render();
@@ -350,7 +360,7 @@ function initUI() {
       }
       startRotation();
     },
-    // 鼓勵性反饋：正確＝「判定有據」風格；錯誤＝「再核對一次原文」風格，絕不直接給答案
+    // 鼓勵性反饋：正確＝「核對有據」風格；錯誤＝「再核對一次原文」風格，絕不直接給答案
     feedback(ok, msg) {
       showFeedback(Boolean(ok), msg ? String(msg) : undefined);
     },
