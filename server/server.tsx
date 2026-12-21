@@ -33,7 +33,7 @@ const endpoint=process.env.LLM_ENDPOINT||'',model=process.env.LLM_MODEL||'',apiK
     noteModelOk();
   } catch (e) {
     // 探測失敗不計熔斷（模型瞬時空回不該封鎖整個 server）；只記錄
-    logModelIssue('startup-probe', e);
+    console.error('[model] startup-probe 呼叫失敗：', e instanceof Error ? e.message : e);
   }
 })();
 
