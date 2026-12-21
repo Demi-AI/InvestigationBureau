@@ -87,8 +87,21 @@
   display: flex;
   align-items: flex-start;
   gap: 14px;
-  width: min(920px, 94vw);
+  width: min(1280px, 97vw);
   max-height: 88dvh;
+}
+/* 證物袋：視窗外的右側獨立面板 */
+.ibpf-evidence-side {
+  flex: 0 0 300px;
+  max-height: 88dvh;
+  overflow-y: auto;
+  background: #0b232bfa;
+  border: 1px solid #cda976;
+  box-shadow: 0 24px 80px #0009;
+  padding: 14px;
+}
+@media (max-width: 900px) {
+  .ibpf-evidence-side { flex: 0 0 240px; }
 }
 
 /* 立绘旁站的角色（教師／檔案管理員文字徽章） */

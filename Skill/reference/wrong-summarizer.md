@@ -6,8 +6,10 @@
 
 使用者會給一段 JSON：
 
-- `sections`：完整的論文流程資料（含每段的 `id`、`title`、`originalText`、`aiText`、`hallucinationType`、`evidence`）。
-- `results`：玩家的核對結果陣列 `[{ sectionId, chosenId, correct }]`。
+- `paperTitle`：論文標題。
+- `wrongItems`：玩家答錯的題目陣列，每筆含 `sectionId`、`title`（章節）、`hallucinationType`、`chosenText`（玩家選的）、`correctText`（正確答案）、`explain`（解答）。
+
+（server 在圓桌訪談開始前呼叫本工具整理錯題摘要，再把摘要連同錯題送給追問主持員 interviewer 引用。）
 
 ## 整理規則
 

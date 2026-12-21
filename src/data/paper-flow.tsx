@@ -100,7 +100,35 @@ export function segmentFallback(text: string): SegmentedPaper {
   if (!sections.length) {
     sections.push({ id: 'sec-1', index: 1, title: lang === 'zh' ? '全文' : 'Full Text', originalText: raw });
   }
-  return { title, lang, sections };
+
+  // 尺寸守衛：單段過長（例如 pdf.js 把全文抽成一大行、沒有分段 markers）時，
+  // 依句讀邊界切成小段，避免「一整篇只有一段」無法逐段核對。
+  // 每段大小依全文長度調整，把總段數控制在約 8 段以內（對應遊戲數回合核對節奏）。
+  const totalLen = sections.reduce((n, s) => n + s.originalText.length, 0);
+  const CHUNK = Math.max(1200, Math.ceil(totalLen / 8));
+  const MAX_SECTION = Math.max(1500, CHUNK);
+  const split: SegmentedSection[] = [];
+  for (const s of sections) {
+    if (s.originalText.length <= MAX_SECTION) { split.push(s); continue; }
+    const sentences = s.originalText.split(/(?<=[。！？!?])|(?<=\.)\s+/).filter((x) => x && x.trim());
+    let buf = '';
+    const chunks: string[] = [];
+    for (const sent of sentences) {
+      if (buf && (buf + sent).length > CHUNK) { chunks.push(buf); buf = sent; }
+      else buf += sent;
+    }
+    if (buf.trim()) chunks.push(buf);
+    if (chunks.length < 2) { split.push(s); continue; }
+    chunks.forEach((c, i) => {
+      split.push({
+        id: 'sec-' + (split.length + 1),
+        index: split.length + 1,
+        title: (lang === 'zh' ? '段落 ' : 'Section ') + (split.length + 1),
+        originalText: c.trim(),
+      });
+    });
+  }
+  return { title, lang, sections: split };
 }
 
 /** Fallback 幻覺注入的模板：每種類型附一句「看似有據但埋雷」的注入句。 */

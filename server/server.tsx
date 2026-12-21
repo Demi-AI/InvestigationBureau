@@ -7,8 +7,10 @@
 import {createServer} from 'node:http';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import {createReadStream} from 'node:fs';
-import {stat,readFile} from 'node:fs/promises';
+import {stat,readFile,writeFile,unlink} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
+import {tmpdir} from 'node:os';
+import {spawn} from 'node:child_process';
 import {segmentFallback,hallucinateFallback,evidenceFallback,detectLang,HALLUCINATION_TYPES} from '../src/data/paper-flow.tsx';
 import {toTraditional} from './simp2trad.tsx';
 
@@ -84,12 +86,32 @@ async function paperSections(req:IncomingMessage,res:ServerResponse):Promise<voi
       const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:'請切分以下論文：\n\n'+text.slice(0,120000)}],{maxTokens:3000,temperature:0.3,timeoutMs:60000});
       const data=parseJsonLoose(out);
       const raw=Array.isArray(data?.sections)?data.sections:[];
-      const sections=raw.map((s:any,i:number)=>({id:'sec-'+(i+1),index:i+1,title:String(s?.title||'').trim()||('段落 '+(i+1)),originalText:String(s?.originalText||'')})).filter((s:any)=>s.originalText.trim());
+      let sections=raw.map((s:any,i:number)=>({id:'sec-'+(i+1),index:i+1,title:String(s?.title||'').trim()||('段落 '+(i+1)),originalText:String(s?.originalText||'')})).filter((s:any)=>s.originalText.trim());
       if(!sections.length)throw new Error('模型切分結果為空');
+      console.log('[paper-sections] textLen=',text.length,'modelSections=',raw.length);
+      // 切分守衛：論文很長卻只切出 1–2 段（模型偷懶）時，按段落邊界重切（最多 6 段，對應約五回合核對）
+      if(sections.length<3&&text.length>6000){
+        const target=6;
+        const per=Math.ceil(text.length/target);
+        const chunks:string[]=[];
+        let rest=text;
+        while(rest.length>0&&chunks.length<target){
+          if(rest.length<=per){chunks.push(rest);break;}
+          let cut=rest.lastIndexOf('\n',per);
+          if(cut<per*0.4){const p=rest.indexOf('。',per);cut=p>=0?p:cut;}
+          if(cut<=0||cut>per*1.4)cut=per;
+          chunks.push(rest.slice(0,cut+1));
+          rest=rest.slice(cut+1);
+        }
+        if(chunks.length>=3){
+          sections=chunks.filter((c)=>c.trim()).map((c:any,i:number)=>({id:'sec-'+(i+1),index:i+1,title:'段落 '+(i+1),originalText:String(c).trim()}));
+        }
+      }
+      console.log('[paper-sections] finalSections=',sections.length);
       const lang=data?.lang==='en'?'en':(data?.lang==='zh'?'zh':detectLang(text));
       sendJson(res,200,{title:String(data?.title||'').trim()||'未命名論文',lang,sections,source:'model'});return;
     }catch(e){logModelIssue('paper-sections',e)}
-    sendJson(res,200,{...segmentFallback(text),source:'fallback'});
+    {const fb=segmentFallback(text);console.log('[paper-sections] fallback textLen=',text.length,'sections=',fb.sections.length);sendJson(res,200,{...fb,source:'fallback'});}
   }catch(e:any){if(/too large/.test(e.message))sendJson(res,413,{error:'請求過大'});else if(/JSON|Unexpected/.test(String(e)))sendJson(res,400,{error:'請求格式錯誤'});else sendJson(res,502,{error:e.message})}
 }
 
@@ -166,9 +188,22 @@ async function interviewWrong(req:IncomingMessage,res:ServerResponse):Promise<vo
       return;
     }
     const target=pending[0];
+    // 錯題摘要（工具四 wrong-summarizer）：先整理本輪錯題脈絡，供追問主持員引用
+    let wrongSummary='';
+    if(pending.length){
+      const key=JSON.stringify(pending);
+      wrongSummary=summaryCache.get(key)||'';
+      if(!wrongSummary){
+        try{
+          const sysSum=await loadTool('wrong-summarizer');
+          wrongSummary=await chatCompletion([{role:'system',content:sysSum},{role:'user',content:JSON.stringify({paperTitle,wrongItems:pending})}],{maxTokens:800,temperature:0.3,timeoutMs:30000});
+          if(wrongSummary.trim())summaryCache.set(key,wrongSummary.trim());
+        }catch(e){logModelIssue('wrong-summarizer',e)}
+      }
+    }
     try{
       const sys=await loadTool('interviewer');
-      const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({paperTitle,wrongItems,speaker,history})}],{maxTokens:1200,temperature:0.6,timeoutMs:30000});
+      const out=await chatCompletion([{role:'system',content:sys},{role:'user',content:JSON.stringify({paperTitle,wrongItems,speaker,history,wrongSummary})}],{maxTokens:1200,temperature:0.6,timeoutMs:30000});
       const data=parseJsonLoose(out);
       const question=String(data?.question||'').trim();
       const retryOptions=Array.isArray(data?.retryOptions)?data.retryOptions.filter((o:any)=>o&&String(o.text||'').trim()).map((o:any,i:number)=>({id:String(o.id||'r'+(i+1)),text:String(o.text).trim()})):[];
@@ -183,6 +218,68 @@ async function interviewWrong(req:IncomingMessage,res:ServerResponse):Promise<vo
     const opts=[{id:'r1',text:String(target.chosenText||'玩家原選')},{id:'r2',text:String(target.correctText||'正確判讀')}];
     sendJson(res,200,{speaker,question:q,retryOptions:opts,correctOptionId:'r2',done:false,sectionId:String(target.sectionId||''),source:'fallback'});
   }catch(e:any){if(/too large/.test(e.message))sendJson(res,413,{error:'請求過大'});else if(/JSON|Unexpected/.test(String(e)))sendJson(res,400,{error:'請求格式錯誤'});else sendJson(res,502,{error:e.message})}
+}
+
+// ---- macOS Vision OCR（server/ocr-pdf.swift）----
+// 文字層損壞的 PDF（CID 字型缺 ToUnicode、pdf.js 抽不出中文）改用 OCR：
+// 把頁面轉點陣圖後以 VNRecognizeTextRequest 辨認繁中與英文。
+
+// 錯題摘要快取（key=錯題清單 JSON）：同一輪訪談不重複呼叫 wrong-summarizer
+const summaryCache=new Map<string,string>();
+
+const OCR_BIN=resolve(root,'server','.ocr-pdf-bin');
+const OCR_SRC=resolve(root,'server','ocr-pdf.swift');
+let ocrBinReady=false;
+let ocrCompiling=false;
+
+/** 跑一個指令並收集 stdout（逾時自動終止）。 */
+function runCmd(cmd:string,args:string[],timeoutMs=150000):Promise<string>{
+  return new Promise((resolveP)=>{
+    const p=spawn(cmd,args,{stdio:['ignore','pipe','pipe']});
+    let out='';
+    const timer=setTimeout(()=>{try{p.kill('SIGKILL')}catch{}},timeoutMs);
+    p.stdout?.on('data',(d:Buffer)=>{out+=d.toString('utf8')});
+    p.on('exit',()=>{clearTimeout(timer);resolveP(out)});
+    p.on('error',()=>{clearTimeout(timer);resolveP('')});
+  });
+}
+
+/** 確保 OCR 二進位存在（背景編譯一次；失敗時端點改走 swift 腳本模式）。 */
+async function ensureOcrBin():Promise<void>{
+  if(ocrBinReady||ocrCompiling)return;
+  try{await stat(OCR_BIN);ocrBinReady=true;return}catch{}
+  ocrCompiling=true;
+  try{
+    await runCmd('swiftc',[OCR_SRC,'-o',OCR_BIN],120000);
+    try{await stat(OCR_BIN);ocrBinReady=true}catch{}
+  }finally{ocrCompiling=false}
+}
+
+// POST /api/pdf-ocr {data: base64, maxPages?} → {text, source:'ocr'}
+async function pdfOcr(req:IncomingMessage,res:ServerResponse):Promise<void>{
+  try{
+    const parsed=await readJsonBody(req,40*1024*1024);
+    const b64=String(parsed.data||'');
+    console.log('[pdf-ocr] bodyKB=',Math.round(b64.length/1024));
+    if(!b64){sendJson(res,400,{error:'缺少 PDF 內容'});return}
+    const buf=Buffer.from(b64,'base64');
+    if(!buf.length){sendJson(res,400,{error:'PDF 內容無法解析'});return}
+    const maxPages=Math.min(Number(parsed.maxPages)||25,40);
+    const tmp=resolve(tmpdir(),`ib-ocr-${Date.now()}.pdf`);
+    await writeFile(tmp,buf);
+    let text='';
+    await ensureOcrBin();
+    if(ocrBinReady)text=await runCmd(OCR_BIN,[tmp,String(maxPages)]);
+    if(!text.trim())text=await runCmd('swift',[OCR_SRC,tmp,String(maxPages)]);
+    try{await unlink(tmp)}catch{}
+    if(!text.trim()){console.log('[pdf-ocr] EMPTY text, binReady=',ocrBinReady);sendJson(res,502,{error:'OCR 讀取失敗（請確認 macOS Vision 可用）'});return}
+    console.log('[pdf-ocr] ok textLen=',text.length);
+    sendJson(res,200,{text:text.trim(),source:'ocr'});
+  }catch(e:any){
+    console.log('[pdf-ocr] ERROR:',String(e&&e.message));
+    if(/too large/.test(String(e.message)))sendJson(res,413,{error:'請求過大'});
+    else sendJson(res,502,{error:e.message});
+  }
 }
 
 // 驗證前端送來的 sections：抓出 id/originalText，並推定 lang。withEvidence=true 時
@@ -229,6 +326,7 @@ async function serveStatic(req:IncomingMessage,res:ServerResponse,p:string):Prom
 createServer(async(req:IncomingMessage,res:ServerResponse)=>{try{const host=req.headers.host;if(![`127.0.0.1:${port}`,`localhost:${port}`].includes(host)){res.writeHead(403).end();return}let p=new URL(req.url||'/','http://'+host).pathname;if(p==='/')p='/index.html';
 if(p.startsWith('/api/')){
 if(p==='/api/interview-wrong'){if(req.method!=='POST'){res.writeHead(405).end();return}await interviewWrong(req,res);return}
+if(p==='/api/pdf-ocr'){if(req.method!=='POST'){res.writeHead(405).end();return}await pdfOcr(req,res);return}
 if(p==='/api/paper-sections'){if(req.method!=='POST'){res.writeHead(405).end();return}await paperSections(req,res);return}
 if(p==='/api/paper-hallucinate'){if(req.method!=='POST'){res.writeHead(405).end();return}await paperHallucinate(req,res);return}
 if(p==='/api/paper-evidence'){if(req.method!=='POST'){res.writeHead(405).end();return}await paperEvidence(req,res);return}

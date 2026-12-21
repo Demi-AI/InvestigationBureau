@@ -96,20 +96,25 @@ export default function BlackboardWindow({ sections, onFinish, onClose }: Props)
             </article>
           </div>
 
-          {done ? (
+          {done && (
             <div className="ibpf-board-done">
               <strong>全部 {total} 段核對完畢</strong>
               <p>答錯 {wrong} 段，總分等級 {gradeOf(wrong)}。{GRADE_LABELS[gradeOf(wrong)]}</p>
               <button type="button" className="ibpf-primary" onClick={onClose}>前往圖書館 →</button>
             </div>
-          ) : (
+          )}
+        </section>
+
+        {/* 證物袋：視窗外的右側獨立面板 */}
+        {!done && (
+          <aside className="ibpf-evidence-side" aria-label="證物袋">
             <EvidenceBag
               key={section.id}
               evidence={section.evidence}
               onSubmit={handleSend}
             />
-          )}
-        </section>
+          </aside>
+        )}
       </div>
     </div>
   );

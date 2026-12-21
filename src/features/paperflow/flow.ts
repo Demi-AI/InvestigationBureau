@@ -265,11 +265,14 @@ export async function requestPaperUpload(
   if (!base || !Array.isArray(base.sections)) throw new Error('論文分段回應格式錯誤');
   const hallucinated = await postJson('/api/paper-hallucinate', { sections: base.sections }, fetchFn);
   const evidenced = await postJson('/api/paper-evidence', { sections: (hallucinated && hallucinated.sections) || [] }, fetchFn);
-  const finalSections = (evidenced && evidenced.sections) || [];
+  // 先併 hallucinate 的 aiText／hallucinationType，再併 evidence 的證據欄位
+  // （evidence 回應沒有 aiText，若只併它會把右欄洗成空字串——這是舊版的 bug）
+  const withAi = mergeSections(base.sections, (hallucinated && hallucinated.sections) || []);
+  const finalSections = mergeSections(withAi, (evidenced && evidenced.sections) || []);
   return {
     title: String(base.title || '未命名論文'),
     lang: String(base.lang || 'zh-TW'),
-    sections: mergeSections(base.sections, finalSections),
+    sections: finalSections,
   };
 }
 
@@ -418,6 +421,20 @@ function loadPdfJs(timeoutMs = 8000): Promise<any> {
     document.head.appendChild(script);
   });
   return pdfjsLoading;
+}
+
+/**
+ * 呼叫 server 的 macOS Vision OCR（/api/pdf-ocr）：文字層損壞的 PDF 的最後防線。
+ * 位元組轉 base64 送 server；回傳 OCR 文字（失敗回空字串）。
+ */
+export async function requestPdfOcr(bytes: Uint8Array, maxPages = 25): Promise<string> {
+  let bin = '';
+  const CHUNK = 0x8000;
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+  }
+  const r = await postJson('/api/pdf-ocr', { data: btoa(bin), maxPages });
+  return String((r && r.text) || '');
 }
 
 /**

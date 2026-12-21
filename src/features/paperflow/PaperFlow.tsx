@@ -17,6 +17,7 @@ import {
   extractPdfWithPdfJs,
   isReadableText,
   nextStep,
+  requestPdfOcr,
   requestPaperUpload,
 } from './flow.ts';
 import type { CheckResult, FlowStep, PaperFlowData } from './flow.ts';
@@ -37,6 +38,7 @@ export default function PaperFlow() {
   const [results, setResults] = useState<CheckResult[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   // classroom／library：玩家是否已「走到定點」（監聽場景事件或按按钮模擬）
   const [atBoard, setAtBoard] = useState(false);
   const [atComputer, setAtComputer] = useState(false);
@@ -93,12 +95,33 @@ export default function PaperFlow() {
       if (isTextFile(file.name)) {
         text = await file.text();
       } else if (/\.pdf$/i.test(file.name)) {
-        // PDF：先試 pdf.js（CID 字型／ToUnicode／UTF-16 都讀得了，需網路載入函式庫），
-        // 失敗再用內建深層抽取（離線備援，處理常見壓縮串流）。都抽不到就請玩家轉存 txt。
+        // PDF 三層讀取：① pdf.js（正常文字層）→ ② 內建深層抽取（離線備援）→
+        // ③ macOS Vision OCR（文字層損壞：CID 字型缺 ToUnicode、抽不出中文的文件）。
         const bytes = new Uint8Array(await file.arrayBuffer());
-        text = await extractPdfWithPdfJs(bytes);
-        if (!text) text = await extractPdfTextDeep(bytes);
-        if (!text) {
+        const pdfjsText = await extractPdfWithPdfJs(bytes);
+        let deepText = '';
+        if (!pdfjsText) deepText = await extractPdfTextDeep(bytes);
+        text = pdfjsText || deepText;
+        // 可疑判定：抽出的文字幾乎沒有中文 → 中文論文但文字層損壞（CID 字型缺 ToUnicode），改走 OCR。
+        // （只看比例不看長度：pdf.js 可能抽出幾萬字的全英文殘片——中文內文一字都抽不到。）
+        const cjkCount = (text.match(/[一-鿿]/g) || []).length;
+        const suspicious = cjkCount / Math.max(1, text.length) < 0.05;
+        if (suspicious) {
+          setNotice('這份 PDF 的文字層可能損壞，改用 OCR 重新讀取（約十幾秒）……');
+          let ocrText = '';
+          try {
+            ocrText = await requestPdfOcr(bytes);
+          } catch (e) {
+            // OCR 失敗不致命：退回 pdf.js／內建抽出的文字，流程繼續
+            console.warn('[paperflow] OCR 失敗，改用既有抽取文字：', String((e as any)?.message || e));
+          }
+          const ocrCjk = (ocrText.match(/[一-鿿]/g) || []).length;
+          if (ocrText.length > text.length && ocrCjk / Math.max(1, ocrText.length) >= 0.05) {
+            text = ocrText;
+          }
+          setNotice('');
+        }
+        if (!text.trim()) {
           setError('這份 PDF 抽不出文字（可能是掃描檔或圖片型 PDF）。請改傳 .txt 或 .md 檔。');
           return;
         }
@@ -178,7 +201,7 @@ export default function PaperFlow() {
           <button type="button" id="ibpf-upload-btn" className="ibpf-primary" disabled={busy} onClick={() => fileRef.current?.click()}>
             {busy ? '處理中……' : '選擇檔案 →'}
           </button>
-          {busy && <p className="ibpf-busy">{UPLOAD_BUSY}</p>}
+          {busy && <p className="ibpf-busy">{notice || UPLOAD_BUSY}</p>}
           {error && <p className="ibpf-error">{error}</p>}
         </div>
       )}

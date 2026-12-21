@@ -10,6 +10,7 @@
 - `wrongItems`：錯題摘要陣列（由工具四 wrong-summarizer 整理），每筆含 `sectionId`、`title`（章節）、`hallucinationType`、`chosenText`（玩家選的）、`correctText`（正確答案）、`explain`（解答）。
 - `speaker`：這一位發言角色，值為 `instructor`（鑑識教官）、`teacher`（教師）或 `archivist`（檔案管理員）。
 - `history`：本輪對話已出現的發言（用於承接，避免重複問同一題）。
+- `wrongSummary`：錯題整理員（wrong-summarizer）整理出的摘要——追問時可引用其中的弱點歸納，但追問內容仍以 `wrongItems` 的當前段落為準。
 
 ## 追問規則
 
