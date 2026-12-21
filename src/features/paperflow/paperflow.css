@@ -349,27 +349,48 @@
   inset: 0;
   z-index: 50;
   display: flex;
-  align-items: stretch;
-  justify-content: flex-end;
-  padding: 16px;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 24px;
   overflow: hidden;
   pointer-events: none;
   background: transparent;
-  background: radial-gradient(120% 120% at 50% 0%, #0e2a33f2 0%, #071a20fa 100%);
 }
 .ibpf-mode-wrap .ibpf-root {
-  width: min(560px, 48vw);
-  max-height: 100%;
+  width: min(520px, 46vw);
+  max-height: 86dvh;
   overflow: auto;
   pointer-events: auto;
   display: flex;
+  /* 彈跳式入場 */
+  animation: ibpf-pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
   flex-direction: column;
   gap: 16px;
+}
+
+/* 視窗右側的鑑識教官 3D 立繪（與前導画面同款配置） */
+.ibpf-teach-portrait {
+  pointer-events: none;
+  width: min(300px, 26vw);
+  max-height: 82dvh;
+  object-fit: contain;
+  object-position: bottom;
+  filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.55));
+  animation: ibpf-pop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes ibpf-pop {
+  from { transform: scale(0.86) translateY(16px); opacity: 0; }
+  to { transform: scale(1) translateY(0); opacity: 1; }
 }
 .ibpf-mode-close {
   position: fixed;
   top: 16px;
   right: 16px;
+  /* wrap 是 pointer-events:none，close 按钮要自己接回点击 */
+  pointer-events: auto;
+  z-index: 60;
   z-index: 52;
   width: 40px;
   height: 40px;
