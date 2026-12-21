@@ -103,14 +103,8 @@ export async function generateReport({ topic, level = 0, fetchImpl, timeoutMs = 
   }
 }
 
-// ---------- UI（DOM，class 前綴 ibrl-） ----------
-
-let lastResult: { topic: string; text: string; source: string } | null = null; // 上次生成結果，暫存模組層：重開面板還在，不存 localStorage
-let busy = false;      // 是否正在生成中
-
-// 樣式改由檔頭 import './reportlab.css' 靜態載入（原為 ensureStyles() 動態注入 <link>）
-
-function currentLevel(): number {
+// 從 localStorage 'hbi-v3' 讀目前案件索引（無瀏覽器環境時回傳 0）。
+export function currentLevel(): number {
   try {
     const saved = JSON.parse(localStorage.getItem('hbi-v3') || '{}');
     return Number(saved.level) === 1 ? 1 : 0;
@@ -118,6 +112,13 @@ function currentLevel(): number {
     return 0;
   }
 }
+
+// ---------- UI（DOM，class 前綴 ibrl-） ----------
+
+let lastResult: { topic: string; text: string; source: string } | null = null; // 上次生成結果，暫存模組層：重開面板還在，不存 localStorage
+let busy = false;      // 是否正在生成中
+
+// 樣式改由檔頭 import './reportlab.css' 靜態載入（原為 ensureStyles() 動態注入 <link>）
 
 export function createReportLab() {
   let root = null;
