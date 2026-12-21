@@ -371,6 +371,8 @@
 
 /* 視窗右側的鑑識教官 3D 立繪（與前導画面同款配置） */
 .ibpf-teach-portrait {
+  /* 教官立繪在視窗左邊 */
+  order: -1;
   pointer-events: none;
   width: min(300px, 26vw);
   max-height: 82dvh;
