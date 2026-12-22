@@ -72,8 +72,9 @@ LLM 在本系統中扮演**內容生成者**，而非計分者：
 **關鍵設計**：
 
 - **幻覺報告的真實感**：`hallucinator.md` 內嵌「真實 AI 幻覺報告」風格規範（巨集宣稱開場＋連接詞鏈＋假引用掛真期刊＋假統計整套自洽＋泛化結尾、不寫 limitation），規範來自文獻實測特徵（Walters & Wilder 2023；Gao et al. 2023；Mata v. Avianca 案）。模型路徑生成、fallback 路徑以模板揉合同樣結構。
-- **熔斷器與 fallback**：模型任何一次失敗 → 斷路 120s 走模板 fallback；啟動時探測＋暖機。保證 demo 永不空等。
+- **熔斷器與 fallback**：**連續 2 次**模型失敗才斷路 60s 走模板 fallback（單次空回只讓該端點走 fallback）；啟動探測失敗不計熔斷；暖機請求已移除（會污染熔斷）。保證 demo 永不空等。
 - **穩定與速度**：幻覺報告逐段並行生成（並發 3）、maxTokens 6000（推理型模型先想完再寫）；`paper-hallucinate`／`paper-evidence`／OCR 皆有 sha256 快取——首次上傳約 40 秒、同檔第二次約 1 秒，速度不再忽快忽慢。
+- **簡報交付**：自包含 HTML 簡報（`幻覺調查局_專題簡報.html`，七章節＋架構／流程圖＋14 張 CDP 實機截圖 base64 嵌入），離線雙擊可開、單一檔案可寄送。
 - **型別歸位**：模型自創的 hallucinationType（如 fake_statistics）會被歸位到六鍵（fake_source／unsupported／outdated／leap／cherry／sound），保留模型內容。
 - **評分不給 LLM**：答錯處數、等級、正確答案全部由固定規則計算（`flow.ts`／`paper-flow.tsx`），LLM 只生成內容——避免計分被模型幻覺污染。
 - **NPC 回覆語言與依據保證**：追問與自由提問的回覆一律經簡繁轉換器強制繁體；自由提問必須引用原文摘取段至少一句作為判讀依據——模型偶爾摻簡體或空泛回答時，系統層直接兜底。

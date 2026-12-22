@@ -33,9 +33,9 @@
 - **Fallback 路徑**（模型熔斷／逾時時）：`hallucinateFallback`（`src/data/paper-flow.tsx`）用摘取段句子＋連接詞揉成報告主體，雷句（虛構引用／捏造統計／過度推論）插在句間，覆蓋與左欄相同、可核對。
 - **證物袋選項**：`evidenceFallback` 以 `errors`（正確項）＋摘取段中確實存在的敘述（干擾項）生成複選選項；位置輪動避免正確答案固定在前。
 - **逐段並行生成**：幻覺報告改逐段呼叫模型（並發 3）——單呼叫整批產出輸出 token 過大、推理模型耗數分鐘；並行後總時間≈最慢一波，單段失敗只走該段 fallback。
-- **maxTokens 6000**：推理型模型要「先想完再寫」，token 給不夠會回空內容（曾因此觸發熔斷）。
-- **回應快取**：`/api/paper-hallucinate` 與 `/api/paper-evidence` 以輸入 sha256 快取——同一份檔案第二次起秒回；加上 OCR 快取與**開機暖機**，上傳速度穩定。
-- **熔斷器**：任何一次模型失敗 → 斷路 120s 直接走 fallback；啟動時探測（探測需給足 maxTokens）。
+- **maxTokens 預算**：推理型模型要「先想完再寫」，token 給不夠會回空內容（曾因此觸發熔斷）。各端點：sections 6000／60s、hallucinate 逐段 6000／60s、evidence 5000／45s。
+- **回應快取**：`/api/paper-hallucinate` 與 `/api/paper-evidence` 以輸入 sha256 快取——同一份檔案第二次起秒回；加上 OCR 快取，上傳速度穩定。**開機暖機請求已移除**（小 maxTokens 會被推理模型燒在內部推理回空內容、污染熔斷器）。
+- **熔斷器**：**連續 2 次**模型失敗才斷路 60s 走 fallback（單次空回只讓該端點走 fallback，不封鎖整個 server）；啟動探測失敗**不計**熔斷。
 - **幻覺類型六鍵**：`fake_source`／`unsupported`／`outdated`／`leap`／`cherry`／`sound`；模型自創的 type 會被歸位到六鍵（保留模型 aiText/errors）。
 - **自由追問端點**（`POST /api/interview-ask`）：載入 `interviewer.md`＋自由提問契約（角色口吻、先回應問題、指出判讀錯在哪、給正確答案依據）；回覆一律過 `toTraditional()` **強制繁體**、必須引用原文摘取段；模型若回 JSON 自動拆 `question` 欄、去除 code fence；熔斷時走本地模板（同樣繁體＋引用原文）。
 
@@ -78,6 +78,10 @@ Skill/reference/          五個 LLM 工具 prompt（server loadTool() 讀取）
   evidence-maker.md       證物袋選項（複選契約）
   wrong-summarizer.md     錯題摘要
   interviewer.md          圓桌追問
+scripts/
+  cdp-shots.mjs           CDP 實機截圖腳本（headless Chrome 玩一遍流程逐步截圖）
+assets/presentation2/     簡報用實機截圖（JPEG）
+幻覺調查局_專題簡報.html  自包含專題簡報（七章節＋圖示＋14 張實機截圖，離線雙擊開）
 tests/                    node --test（tsx 跑 .tsx）
 AGENT.md                  協作契約與工具使用說明
 ```
